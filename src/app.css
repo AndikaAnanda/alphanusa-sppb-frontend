@@ -1,0 +1,295 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@plugin '@tailwindcss/typography';
+
+/*
+ * Fonts are declared by hand rather than via the fontsource `index.css`, which
+ * ships every subset (cyrillic, greek, vietnamese) — ~120 KB of woff2 that an
+ * Indonesian UI will never render. Only latin is kept; Inter and Space Grotesk
+ * also keep latin-ext because they render user-entered names and titles.
+ */
+@font-face {
+	font-family: 'Inter Variable';
+	font-style: normal;
+	font-display: swap;
+	font-weight: 100 900;
+	src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2')
+		format('woff2-variations');
+	unicode-range:
+		U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+		U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Inter Variable';
+	font-style: normal;
+	font-display: swap;
+	font-weight: 100 900;
+	src: url('@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2')
+		format('woff2-variations');
+	unicode-range:
+		U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+		U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+		U+A720-A7FF;
+}
+
+@font-face {
+	font-family: 'Space Grotesk Variable';
+	font-style: normal;
+	font-display: swap;
+	font-weight: 300 700;
+	src: url('@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2')
+		format('woff2-variations');
+	unicode-range:
+		U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+		U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Space Grotesk Variable';
+	font-style: normal;
+	font-display: swap;
+	font-weight: 300 700;
+	src: url('@fontsource-variable/space-grotesk/files/space-grotesk-latin-ext-wght-normal.woff2')
+		format('woff2-variations');
+	unicode-range:
+		U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+		U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+		U+A720-A7FF;
+}
+
+/* Mono only ever renders codes and rupiah figures, so latin alone is enough. */
+@font-face {
+	font-family: 'JetBrains Mono Variable';
+	font-style: normal;
+	font-display: swap;
+	font-weight: 100 800;
+	src: url('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2')
+		format('woff2-variations');
+	unicode-range:
+		U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+		U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * SIPBB design tokens.
+ *
+ * The shadcn contract (--background, --primary, …) is kept intact so every
+ * component from the registry works untouched. On top of it sit the domain
+ * tokens the purchase-request UI needs: the navy chrome, and the CapEx/OpEx
+ * budget colours that classify every request.
+ */
+:root {
+	--radius: 0.75rem;
+
+	--background: oklch(0.968 0.004 250);
+	--foreground: oklch(0.235 0.019 264);
+	--card: oklch(1 0 0);
+	--card-foreground: oklch(0.235 0.019 264);
+	--popover: oklch(1 0 0);
+	--popover-foreground: oklch(0.235 0.019 264);
+	--primary: oklch(0.474 0.117 259);
+	--primary-foreground: oklch(0.985 0 0);
+	--secondary: oklch(0.958 0.006 250);
+	--secondary-foreground: oklch(0.31 0.017 262);
+	--muted: oklch(0.958 0.006 250);
+	--muted-foreground: oklch(0.518 0.017 260);
+	--accent: oklch(0.948 0.014 255);
+	--accent-foreground: oklch(0.31 0.017 262);
+	--destructive: oklch(0.523 0.164 27);
+	--destructive-foreground: oklch(0.985 0 0);
+	--border: oklch(0.912 0.007 255);
+	--input: oklch(0.912 0.007 255);
+	--ring: oklch(0.474 0.117 259);
+
+	/* brand chrome — the dark navy top bar */
+	--navy: oklch(0.283 0.043 258);
+	--navy-foreground: oklch(0.98 0.005 250);
+	--navy-muted: oklch(0.762 0.048 255);
+
+	/* budget classification */
+	--capex: oklch(0.596 0.114 62);
+	--capex-surface: oklch(0.965 0.026 79);
+	--capex-border: oklch(0.899 0.043 79);
+	--opex: oklch(0.549 0.093 182);
+	--opex-surface: oklch(0.958 0.026 178);
+	--opex-border: oklch(0.899 0.043 178);
+
+	/* status palette — one surface/ink pair per workflow state */
+	--status-draft: oklch(0.469 0.014 261);
+	--status-draft-surface: oklch(0.951 0.005 258);
+	--status-diajukan: oklch(0.567 0.126 68);
+	--status-diajukan-surface: oklch(0.968 0.035 85);
+	--status-disetujui: oklch(0.488 0.217 264);
+	--status-disetujui-surface: oklch(0.948 0.026 264);
+	--status-diproses: oklch(0.464 0.216 300);
+	--status-diproses-surface: oklch(0.943 0.031 300);
+	--status-diterima: oklch(0.507 0.106 165);
+	--status-diterima-surface: oklch(0.951 0.037 165);
+	--status-ditolak: oklch(0.505 0.169 27);
+	--status-ditolak-surface: oklch(0.957 0.021 25);
+
+	--chart-1: var(--capex);
+	--chart-2: var(--opex);
+	--chart-3: oklch(0.474 0.117 259);
+	--chart-4: oklch(0.464 0.216 300);
+	--chart-5: oklch(0.567 0.126 68);
+
+	--sidebar: oklch(1 0 0);
+	--sidebar-foreground: oklch(0.235 0.019 264);
+	--sidebar-primary: oklch(0.474 0.117 259);
+	--sidebar-primary-foreground: oklch(0.985 0 0);
+	--sidebar-accent: oklch(0.958 0.006 250);
+	--sidebar-accent-foreground: oklch(0.31 0.017 262);
+	--sidebar-border: oklch(0.912 0.007 255);
+	--sidebar-ring: oklch(0.474 0.117 259);
+}
+
+.dark {
+	--background: oklch(0.196 0.017 261);
+	--foreground: oklch(0.958 0.006 250);
+	--card: oklch(0.246 0.019 261);
+	--card-foreground: oklch(0.958 0.006 250);
+	--popover: oklch(0.246 0.019 261);
+	--popover-foreground: oklch(0.958 0.006 250);
+	--primary: oklch(0.673 0.128 254);
+	--primary-foreground: oklch(0.196 0.017 261);
+	--secondary: oklch(0.296 0.019 261);
+	--secondary-foreground: oklch(0.958 0.006 250);
+	--muted: oklch(0.296 0.019 261);
+	--muted-foreground: oklch(0.708 0.014 258);
+	--accent: oklch(0.32 0.024 261);
+	--accent-foreground: oklch(0.958 0.006 250);
+	--destructive: oklch(0.637 0.181 27);
+	--destructive-foreground: oklch(0.985 0 0);
+	--border: oklch(1 0 0 / 12%);
+	--input: oklch(1 0 0 / 16%);
+	--ring: oklch(0.673 0.128 254);
+
+	--navy: oklch(0.246 0.019 261);
+	--navy-foreground: oklch(0.958 0.006 250);
+	--navy-muted: oklch(0.708 0.014 258);
+
+	--capex: oklch(0.755 0.12 71);
+	--capex-surface: oklch(0.33 0.045 71);
+	--capex-border: oklch(0.42 0.06 71);
+	--opex: oklch(0.727 0.104 179);
+	--opex-surface: oklch(0.31 0.04 179);
+	--opex-border: oklch(0.4 0.055 179);
+
+	--status-draft: oklch(0.76 0.014 261);
+	--status-draft-surface: oklch(0.32 0.012 261);
+	--status-diajukan: oklch(0.79 0.126 76);
+	--status-diajukan-surface: oklch(0.33 0.055 76);
+	--status-disetujui: oklch(0.735 0.145 260);
+	--status-disetujui-surface: oklch(0.31 0.07 262);
+	--status-diproses: oklch(0.75 0.13 300);
+	--status-diproses-surface: oklch(0.31 0.065 300);
+	--status-diterima: oklch(0.749 0.121 165);
+	--status-diterima-surface: oklch(0.3 0.06 165);
+	--status-ditolak: oklch(0.72 0.15 25);
+	--status-ditolak-surface: oklch(0.32 0.07 25);
+
+	--sidebar: oklch(0.246 0.019 261);
+	--sidebar-foreground: oklch(0.958 0.006 250);
+	--sidebar-primary: oklch(0.673 0.128 254);
+	--sidebar-primary-foreground: oklch(0.196 0.017 261);
+	--sidebar-accent: oklch(0.296 0.019 261);
+	--sidebar-accent-foreground: oklch(0.958 0.006 250);
+	--sidebar-border: oklch(1 0 0 / 12%);
+	--sidebar-ring: oklch(0.673 0.128 254);
+}
+
+@theme inline {
+	--font-sans: 'Inter Variable', system-ui, sans-serif;
+	--font-display: 'Space Grotesk Variable', 'Inter Variable', sans-serif;
+	--font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: calc(var(--radius) - 2px);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) + 4px);
+
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+
+	--color-navy: var(--navy);
+	--color-navy-foreground: var(--navy-foreground);
+	--color-navy-muted: var(--navy-muted);
+
+	--color-capex: var(--capex);
+	--color-capex-surface: var(--capex-surface);
+	--color-capex-border: var(--capex-border);
+	--color-opex: var(--opex);
+	--color-opex-surface: var(--opex-surface);
+	--color-opex-border: var(--opex-border);
+
+	--color-status-draft: var(--status-draft);
+	--color-status-draft-surface: var(--status-draft-surface);
+	--color-status-diajukan: var(--status-diajukan);
+	--color-status-diajukan-surface: var(--status-diajukan-surface);
+	--color-status-disetujui: var(--status-disetujui);
+	--color-status-disetujui-surface: var(--status-disetujui-surface);
+	--color-status-diproses: var(--status-diproses);
+	--color-status-diproses-surface: var(--status-diproses-surface);
+	--color-status-diterima: var(--status-diterima);
+	--color-status-diterima-surface: var(--status-diterima-surface);
+	--color-status-ditolak: var(--status-ditolak);
+	--color-status-ditolak-surface: var(--status-ditolak-surface);
+
+	--color-chart-1: var(--chart-1);
+	--color-chart-2: var(--chart-2);
+	--color-chart-3: var(--chart-3);
+	--color-chart-4: var(--chart-4);
+	--color-chart-5: var(--chart-5);
+
+	--color-sidebar: var(--sidebar);
+	--color-sidebar-foreground: var(--sidebar-foreground);
+	--color-sidebar-primary: var(--sidebar-primary);
+	--color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+	--color-sidebar-accent: var(--sidebar-accent);
+	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+	--color-sidebar-border: var(--sidebar-border);
+	--color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+	* {
+		@apply border-border outline-ring/50;
+	}
+
+	body {
+		@apply bg-background text-foreground font-sans antialiased;
+	}
+
+	h1,
+	h2,
+	h3,
+	.font-display {
+		@apply font-display tracking-tight;
+	}
+}
+
+@utility tabular {
+	font-variant-numeric: tabular-nums;
+}

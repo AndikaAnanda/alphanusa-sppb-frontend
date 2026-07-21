@@ -1,0 +1,76 @@
+import type { Icon as IconType } from '@lucide/svelte';
+
+export type LucideIcon = typeof IconType;
+
+export type StatusKey = 'draft' | 'diajukan' | 'disetujui' | 'diproses' | 'diterima' | 'ditolak';
+export type AnggaranKey = 'capex' | 'opex';
+export type PeruntukanKey = 'internal' | 'penjualan';
+export type PrioritasKey = 'normal' | 'segera' | 'mendesak';
+export type Role = 'pemohon' | 'logistik';
+
+export interface ItemBarang {
+	id: string;
+	nama: string;
+	spesifikasi: string;
+	/** Kept as string while the row is being edited, coerced to number on submit. */
+	qty: number | string;
+	satuan: string;
+	hargaSatuan: number | string;
+}
+
+/** Only metadata lives on the request — the bytes are stored under their own key. */
+export interface LampiranMeta {
+	id: string;
+	nama: string;
+	ukuran: number;
+	tipe: string;
+}
+
+/** An attachment plus its bytes, held in the form until the request is saved. */
+export interface PendingLampiran extends LampiranMeta {
+	dataUrl: string;
+}
+
+export interface RiwayatEntry {
+	status: StatusKey;
+	oleh: string;
+	catatan: string;
+	waktu: string;
+}
+
+export interface PurchaseRequest {
+	id: string;
+	kode: string;
+	judul: string;
+	pemohon: string;
+	departemen: string;
+	jenisAnggaran: AnggaranKey;
+	peruntukan: PeruntukanKey;
+	/** Required when peruntukan is 'penjualan'. */
+	namaProyek?: string;
+	prioritas: PrioritasKey;
+	tanggalDibutuhkan: string;
+	justifikasi: string;
+	dibuatPada: string;
+	status: StatusKey;
+	items: ItemBarang[];
+	lampiran: LampiranMeta[];
+	riwayat: RiwayatEntry[];
+}
+
+/** One selectable card in the form's segmented option groups. */
+export interface OptionCard<V extends string> {
+	value: V;
+	title: string;
+	desc: string;
+	icon?: LucideIcon;
+	/** Colour swatch shown instead of an icon, e.g. `bg-capex`. */
+	dot?: string;
+}
+
+export interface RequestFilters {
+	q: string;
+	status: StatusKey | 'all';
+	anggaran: AnggaranKey | 'all';
+	peruntukan: PeruntukanKey | 'all';
+}
