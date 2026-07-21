@@ -22,7 +22,7 @@
 </script>
 
 <nav class="bg-card sticky top-15 z-20 border-b">
-	<div class="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-5">
+	<div class="mx-auto -mb-px flex max-w-6xl gap-1 overflow-x-auto px-5">
 		{#each tabs as tab (tab.href)}
 			{@const Icon = tab.icon}
 			{@const current = isCurrent(tab.href)}
@@ -30,7 +30,7 @@
 				href={tab.href}
 				aria-current={current ? 'page' : undefined}
 				class={cn(
-					'-mb-px flex items-center gap-2 border-b-2 px-3.5 py-3.5 text-[13.5px] font-semibold whitespace-nowrap transition-colors',
+					'flex items-center gap-2 border-b-2 px-3.5 py-3.5 text-[13.5px] font-semibold whitespace-nowrap transition-colors',
 					current
 						? 'border-primary text-primary'
 						: 'text-muted-foreground hover:text-foreground border-transparent'
