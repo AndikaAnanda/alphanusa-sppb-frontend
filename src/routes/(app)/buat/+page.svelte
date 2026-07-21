@@ -8,6 +8,7 @@
 	import AttachmentPicker from '$lib/components/form/attachment-picker.svelte';
 	import ItemsTable from '$lib/components/form/items-table.svelte';
 	import OptionCards from '$lib/components/form/option-cards.svelte';
+	import PicPicker from '$lib/components/form/pic-picker.svelte';
 	import PageHead from '$lib/components/layout/page-head.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
@@ -16,6 +17,7 @@
 	import * as Select from '$lib/components/ui/select';
 	import { Textarea } from '$lib/components/ui/textarea';
 	import { ANGGARAN, PERUNTUKAN, PRIORITAS } from '$lib/config/workflow';
+	import { picById, pics } from '$lib/data/pic';
 	import { blankItem, nextKode, uid } from '$lib/domain';
 	import { fieldErrors, pengajuanSchema } from '$lib/schema';
 	import { requests } from '$lib/state/requests.svelte';
@@ -35,6 +37,8 @@
 	let judul = $state('');
 	let pemohon = $state('');
 	let departemen = $state('');
+	// Left empty on purpose — routing an approval is too important to default.
+	let picId = $state('');
 	let jenisAnggaran = $state<AnggaranKey>('opex');
 	let peruntukan = $state<PeruntukanKey>('internal');
 	let namaProyek = $state('');
@@ -73,6 +77,7 @@
 			judul,
 			pemohon,
 			departemen,
+			picId,
 			jenisAnggaran,
 			peruntukan,
 			namaProyek,
@@ -91,6 +96,7 @@
 		errors = {};
 		submitting = true;
 		const data = parsed.data;
+		const pic = picById(data.picId);
 
 		// Bytes go to their own storage keys; the request only carries metadata.
 		for (const l of lampiran) saveFile(l.id, l.dataUrl);
@@ -110,6 +116,9 @@
 			prioritas: data.prioritas,
 			tanggalDibutuhkan: data.tanggalDibutuhkan,
 			justifikasi: data.justifikasi,
+			picId: data.picId,
+			picNama: pic?.nama ?? '',
+			picWhatsapp: pic?.whatsapp ?? '',
 			status,
 			dibuatPada: now,
 			items: data.items
@@ -133,7 +142,9 @@
 
 		requests.add(req);
 		toast.success(`${req.kode} tersimpan`, {
-			description: asDraft ? 'Disimpan sebagai draft.' : 'Pengajuan dikirim ke bagian logistik.'
+			description: asDraft
+				? 'Disimpan sebagai draft.'
+				: `Pengajuan dikirim ke ${pic?.nama ?? 'PIC'}.`
 		});
 		void goto('/daftar');
 	}
@@ -141,7 +152,7 @@
 
 <PageHead
 	title="Buat Pengajuan Pembelian"
-	description="Isi rincian barang yang diajukan ke bagian logistik untuk diproses."
+	description="Isi rincian barang dan pilih PIC yang akan meninjau pengajuan Anda."
 />
 
 <Card.Root class="max-w-4xl gap-0 p-5.5">
@@ -212,7 +223,18 @@
 		</div>
 	</div>
 
-	{@render section(2, 'Klasifikasi Anggaran')}
+	{@render section(2, 'PIC Tujuan Persetujuan')}
+	<div class="mb-5.5 space-y-2">
+		<Label>Kirim pengajuan ini ke <span class="text-destructive">*</span></Label>
+		<div class={cn(errors.picId && 'ring-destructive/40 rounded-xl ring-1')}>
+			<PicPicker options={pics} bind:value={picId} />
+		</div>
+		<p class="text-muted-foreground text-[11.5px]">
+			PIC yang dipilih akan menerima notifikasi WhatsApp untuk meninjau pengajuan ini.
+		</p>
+	</div>
+
+	{@render section(3, 'Klasifikasi Anggaran')}
 	<div class="mb-5.5 space-y-4">
 		<div class="space-y-2">
 			<Label>Jenis anggaran</Label>
@@ -243,12 +265,12 @@
 		</div>
 	</div>
 
-	{@render section(3, 'Rincian Barang')}
+	{@render section(4, 'Rincian Barang')}
 	<div class={cn('mb-5.5', errors.items && 'ring-destructive/40 rounded-lg ring-1')}>
 		<ItemsTable bind:items />
 	</div>
 
-	{@render section(4, 'Justifikasi')}
+	{@render section(5, 'Justifikasi')}
 	<div class="mb-5.5 space-y-1.5">
 		<Label for="justifikasi">Alasan / kebutuhan</Label>
 		<Textarea
@@ -259,7 +281,7 @@
 		/>
 	</div>
 
-	{@render section(5, 'Lampiran Pendukung')}
+	{@render section(6, 'Lampiran Pendukung')}
 	<div class="mb-5.5">
 		<AttachmentPicker bind:lampiran />
 	</div>
@@ -270,7 +292,7 @@
 		</Button>
 		<Button disabled={submitting} onclick={() => submit(false)}>
 			<Send class="size-4" />
-			Ajukan ke Logistik
+			Ajukan ke PIC
 		</Button>
 	</div>
 </Card.Root>

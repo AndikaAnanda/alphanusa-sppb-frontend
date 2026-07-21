@@ -15,6 +15,15 @@ export interface AuthUser {
 	role: Role;
 }
 
+/** Someone a request can be routed to for approval. */
+export interface Pic {
+	id: string;
+	nama: string;
+	jabatan: string;
+	/** Digits only, country code included — ready for a wa.me link. */
+	whatsapp: string;
+}
+
 export interface ItemBarang {
 	id: string;
 	nama: string;
@@ -58,6 +67,14 @@ export interface PurchaseRequest {
 	prioritas: PrioritasKey;
 	tanggalDibutuhkan: string;
 	justifikasi: string;
+	/**
+	 * Who the request was sent to for approval. Name and number are copied in
+	 * rather than looked up by id so an old request keeps showing the person it
+	 * was actually sent to, even after the PIC roster changes.
+	 */
+	picId: string;
+	picNama: string;
+	picWhatsapp: string;
 	dibuatPada: string;
 	status: StatusKey;
 	items: ItemBarang[];

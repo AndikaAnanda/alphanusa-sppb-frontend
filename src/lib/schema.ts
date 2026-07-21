@@ -19,6 +19,7 @@ export const pengajuanSchema = z
 		judul: z.string().trim().min(1, 'Judul pengajuan wajib diisi.'),
 		pemohon: z.string().trim().min(1, 'Nama pemohon wajib diisi.'),
 		departemen: z.string().trim().min(1, 'Departemen wajib diisi.'),
+		picId: z.string().min(1, 'Pilih PIC tujuan pengajuan.'),
 		jenisAnggaran: z.enum(['capex', 'opex']),
 		peruntukan: z.enum(['internal', 'penjualan']),
 		namaProyek: z.string().trim().default(''),

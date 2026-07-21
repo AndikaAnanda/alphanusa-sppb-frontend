@@ -16,7 +16,7 @@
 	import { Textarea } from '$lib/components/ui/textarea';
 	import { ANGGARAN, PERUNTUKAN } from '$lib/config/workflow';
 	import { subtotalOf, totalOf, transitionsFor } from '$lib/domain';
-	import { fmtDate, rupiah } from '$lib/format';
+	import { fmtDate, fmtWhatsapp, rupiah, waLink } from '$lib/format';
 	import { auth } from '$lib/state/auth.svelte';
 	import { requests } from '$lib/state/requests.svelte';
 	import type { StatusKey } from '$lib/types';
@@ -106,6 +106,25 @@
 								{anggaran.label} · {anggaran.desc}
 							</dd>
 						</div>
+
+						{#if req.picNama}
+							<div class="bg-card rounded-[10px] border px-3 py-2.5 sm:col-span-2">
+								<dt class="text-muted-foreground text-[11px] font-medium">PIC tujuan</dt>
+								<dd class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+									<span class="text-[13.5px] font-semibold">{req.picNama}</span>
+									{#if req.picWhatsapp}
+										<a
+											href={waLink(req.picWhatsapp)}
+											target="_blank"
+											rel="noreferrer"
+											class="text-muted-foreground hover:text-primary tabular font-mono text-[11.5px] underline underline-offset-2"
+										>
+											{fmtWhatsapp(req.picWhatsapp)}
+										</a>
+									{/if}
+								</dd>
+							</div>
+						{/if}
 
 						{#if req.peruntukan === 'penjualan' && req.namaProyek}
 							<div

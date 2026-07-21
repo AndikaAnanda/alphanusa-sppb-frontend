@@ -1,8 +1,13 @@
 import { uid } from '$lib/domain';
 import { toDateInput } from '$lib/format';
-import type { PurchaseRequest } from '$lib/types';
+import type { Pic, PurchaseRequest } from '$lib/types';
+
+import { pics } from './pic';
 
 const DAY = 86_400_000;
+
+/** Copies a PIC onto a request the same way the create form does. */
+const routedTo = (p: Pic) => ({ picId: p.id, picNama: p.nama, picWhatsapp: p.whatsapp });
 
 /**
  * Dummy data. Dates are generated relative to "now" so the dashboard always
@@ -26,6 +31,7 @@ export function seedRequests(): PurchaseRequest[] {
 			tanggalDibutuhkan: due(9),
 			justifikasi:
 				'Perangkat lama tidak kuat menjalankan software desain terbaru, sering hang saat rendering.',
+			...routedTo(pics[0]),
 			dibuatPada: at(-3),
 			status: 'diproses',
 			items: [
@@ -66,6 +72,7 @@ export function seedRequests(): PurchaseRequest[] {
 			prioritas: 'normal',
 			tanggalDibutuhkan: due(5),
 			justifikasi: 'Stok ATK bulanan menipis.',
+			...routedTo(pics[1]),
 			dibuatPada: at(-6),
 			status: 'diterima',
 			items: [
@@ -112,6 +119,7 @@ export function seedRequests(): PurchaseRequest[] {
 			tanggalDibutuhkan: due(4),
 			justifikasi:
 				'Dibutuhkan untuk booth pameran minggu depan, sebagai contoh display ke calon klien.',
+			...routedTo(pics[2]),
 			dibuatPada: at(-1),
 			status: 'diajukan',
 			items: [
@@ -147,6 +155,7 @@ export function seedRequests(): PurchaseRequest[] {
 			prioritas: 'segera',
 			tanggalDibutuhkan: due(14),
 			justifikasi: 'Melengkapi toko cabang yang akan dibuka bulan depan.',
+			...routedTo(pics[0]),
 			dibuatPada: at(-2),
 			status: 'disetujui',
 			items: [
@@ -181,6 +190,7 @@ export function seedRequests(): PurchaseRequest[] {
 			prioritas: 'normal',
 			tanggalDibutuhkan: due(20),
 			justifikasi: 'Untuk koordinasi tim.',
+			...routedTo(pics[1]),
 			dibuatPada: at(-4),
 			status: 'ditolak',
 			items: [

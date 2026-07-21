@@ -26,6 +26,19 @@ export const fmtDateTime = (s: string): string =>
 		minute: '2-digit'
 	});
 
+/** '6281234567801' → '+62 812-3456-7801'. Left alone if it is not a 62 number. */
+export function fmtWhatsapp(no: string): string {
+	const digits = no.replace(/\D/g, '');
+	if (!digits.startsWith('62')) return no;
+
+	const rest = digits.slice(2);
+	const parts = [rest.slice(0, 3), rest.slice(3, 7), rest.slice(7)].filter(Boolean);
+	return '+62 ' + parts.join('-');
+}
+
+/** The wa.me target for a stored number. */
+export const waLink = (no: string): string => `https://wa.me/${no.replace(/\D/g, '')}`;
+
 export function fmtSize(b: number): string {
 	if (b < 1024) return b + ' B';
 	if (b < 1048576) return (b / 1024).toFixed(0) + ' KB';
