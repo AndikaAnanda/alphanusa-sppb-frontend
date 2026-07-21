@@ -9,8 +9,8 @@
 	import StatCard from '$lib/components/dashboard/stat-card.svelte';
 	import PageHead from '$lib/components/layout/page-head.svelte';
 	import { rupiahShort } from '$lib/format';
+	import { auth } from '$lib/state/auth.svelte';
 	import { requests } from '$lib/state/requests.svelte';
-	import { session } from '$lib/state/session.svelte';
 
 	const active = $derived(requests.active);
 	const activeValue = $derived(requests.totalValue(active));
@@ -21,7 +21,7 @@
 			value: requests.pending.length,
 			icon: Clock,
 			tone: 'bg-status-diajukan-surface text-status-diajukan',
-			hint: session.isLogistik ? 'Perlu tindakan Anda' : 'Sedang direview'
+			hint: auth.isLogistik ? 'Perlu tindakan Anda' : 'Sedang direview'
 		},
 		{
 			label: 'Sedang Diproses',
@@ -62,7 +62,7 @@
 	<BudgetPanel {active} all={requests.items} />
 	<QueuePanel
 		queue={requests.pending}
-		isLogistik={session.isLogistik}
+		isLogistik={auth.isLogistik}
 		onOpen={(id) => (requests.openId = id)}
 	/>
 </div>

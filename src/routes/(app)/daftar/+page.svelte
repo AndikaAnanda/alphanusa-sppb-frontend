@@ -8,8 +8,8 @@
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
 	import { rupiah } from '$lib/format';
+	import { auth } from '$lib/state/auth.svelte';
 	import { requests } from '$lib/state/requests.svelte';
-	import { session } from '$lib/state/session.svelte';
 
 	const list = $derived(requests.filtered);
 	const listValue = $derived(requests.totalValue(list));
@@ -17,7 +17,7 @@
 
 <PageHead
 	title="Daftar Pengajuan"
-	description={session.isLogistik
+	description={auth.isLogistik
 		? 'Kelola dan proses seluruh pengajuan pembelian barang.'
 		: 'Pantau status pengajuan pembelian barang.'}
 >

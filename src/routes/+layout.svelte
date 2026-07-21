@@ -4,12 +4,9 @@
 
 	import '../app.css';
 	import favicon from '$lib/assets/favicon.svg';
-	import AppNav from '$lib/components/layout/app-nav.svelte';
-	import AppTopbar from '$lib/components/layout/app-topbar.svelte';
-	import RequestDetailSheet from '$lib/components/requests/request-detail-sheet.svelte';
 	import { Toaster } from '$lib/components/ui/sonner';
+	import { auth } from '$lib/state/auth.svelte';
 	import { requests } from '$lib/state/requests.svelte';
-	import { session } from '$lib/state/session.svelte';
 
 	let { children } = $props();
 
@@ -18,7 +15,7 @@
 	// which would invalidate an effect and run it a second time for nothing.
 	onMount(() => {
 		requests.init();
-		session.init();
+		auth.init();
 
 		// Writes are debounced, so make sure the last one lands before we lose the tab.
 		const flush = () => requests.flush();
@@ -40,7 +37,7 @@
 	});
 
 	$effect(() => {
-		session.persist();
+		auth.persist();
 	});
 </script>
 
@@ -56,12 +53,4 @@
 <ModeWatcher />
 <Toaster position="top-right" richColors />
 
-<div class="min-h-screen">
-	<AppTopbar />
-	<AppNav />
-	<main class="mx-auto max-w-6xl px-5 pt-6 pb-16">
-		{@render children()}
-	</main>
-</div>
-
-<RequestDetailSheet />
+{@render children()}

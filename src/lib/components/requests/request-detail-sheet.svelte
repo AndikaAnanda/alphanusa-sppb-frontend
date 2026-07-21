@@ -17,8 +17,8 @@
 	import { ANGGARAN, PERUNTUKAN } from '$lib/config/workflow';
 	import { subtotalOf, totalOf, transitionsFor } from '$lib/domain';
 	import { fmtDate, rupiah } from '$lib/format';
+	import { auth } from '$lib/state/auth.svelte';
 	import { requests } from '$lib/state/requests.svelte';
-	import { session } from '$lib/state/session.svelte';
 	import type { StatusKey } from '$lib/types';
 	import { cn } from '$lib/utils';
 
@@ -27,16 +27,16 @@
 	const peruntukan = $derived(req ? PERUNTUKAN[req.peruntukan] : null);
 
 	/** Only logistik decides; the requester can resubmit or discard their own. */
-	const actions = $derived(session.isLogistik && req ? transitionsFor(req.status) : []);
-	const canResubmit = $derived(!session.isLogistik && req?.status === 'ditolak');
-	const canDiscardDraft = $derived(!session.isLogistik && req?.status === 'draft');
+	const actions = $derived(auth.isLogistik && req ? transitionsFor(req.status) : []);
+	const canResubmit = $derived(!auth.isLogistik && req?.status === 'ditolak');
+	const canDiscardDraft = $derived(!auth.isLogistik && req?.status === 'draft');
 	const hasFooter = $derived(actions.length > 0 || canResubmit || canDiscardDraft);
 
 	let note = $state('');
 
 	function apply(to: StatusKey) {
 		if (!req) return;
-		requests.transition(req.id, to, session.actorFor(req.pemohon), note.trim());
+		requests.transition(req.id, to, auth.actorFor(req.pemohon), note.trim());
 		note = '';
 		toast.success(`${req.kode} diperbarui`, { description: `Status menjadi “${to}”.` });
 	}

@@ -1,7 +1,7 @@
 import { browser } from '$app/environment';
 
 export const STORE_KEY = 'sipbb:requests:v1';
-export const ROLE_KEY = 'sipbb:role:v1';
+export const AUTH_KEY = 'sipbb:auth:v1';
 
 /** Attachment bytes live under their own key so the request list stays small. */
 const fileKey = (id: string) => `sipbb:file:${id}`;

@@ -4,8 +4,8 @@
 	import ClipboardList from '@lucide/svelte/icons/clipboard-list';
 	import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
 
+	import { auth } from '$lib/state/auth.svelte';
 	import { requests } from '$lib/state/requests.svelte';
-	import { session } from '$lib/state/session.svelte';
 	import { cn } from '$lib/utils';
 
 	const tabs = [
@@ -18,7 +18,7 @@
 		href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
 
 	/** Logistik is the one who acts on the queue, so only they see the count. */
-	const pendingBadge = $derived(session.isLogistik ? requests.pending.length : 0);
+	const pendingBadge = $derived(auth.isLogistik ? requests.pending.length : 0);
 </script>
 
 <nav class="bg-card sticky top-15 z-20 border-b">

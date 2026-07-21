@@ -6,7 +6,14 @@ export type StatusKey = 'draft' | 'diajukan' | 'disetujui' | 'diproses' | 'diter
 export type AnggaranKey = 'capex' | 'opex';
 export type PeruntukanKey = 'internal' | 'penjualan';
 export type PrioritasKey = 'normal' | 'segera' | 'mendesak';
-export type Role = 'pemohon' | 'logistik';
+export type Role = 'pemohon' | 'pic';
+
+/** The signed-in account. `role` decides who may approve a request. */
+export interface AuthUser {
+	nama: string;
+	email: string;
+	role: Role;
+}
 
 export interface ItemBarang {
 	id: string;

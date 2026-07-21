@@ -48,6 +48,19 @@ export const pengajuanSchema = z
 
 export type PengajuanInput = z.input<typeof pengajuanSchema>;
 
+/**
+ * Validates the sign-in form. The password is only checked for shape — there is
+ * no backend to verify it against yet, so nothing here authenticates anyone.
+ */
+export const loginSchema = z.object({
+	nama: z.string().trim().min(2, 'Nama minimal 2 karakter.'),
+	email: z.email('Format email tidak valid.'),
+	password: z.string().min(6, 'Password minimal 6 karakter.'),
+	role: z.enum(['pemohon', 'pic'])
+});
+
+export type LoginInput = z.input<typeof loginSchema>;
+
 /** Flattens zod issues into `{ field: message }` for inline display. */
 export function fieldErrors(error: z.ZodError): Record<string, string> {
 	const out: Record<string, string> = {};

@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import Boxes from '@lucide/svelte/icons/boxes';
+	import LogOut from '@lucide/svelte/icons/log-out';
 	import Moon from '@lucide/svelte/icons/moon';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import Sun from '@lucide/svelte/icons/sun';
@@ -9,19 +11,20 @@
 	import { toast } from 'svelte-sonner';
 
 	import { Button } from '$lib/components/ui/button';
+	import { auth } from '$lib/state/auth.svelte';
 	import { requests } from '$lib/state/requests.svelte';
-	import { session } from '$lib/state/session.svelte';
-	import type { Role } from '$lib/types';
-	import { cn } from '$lib/utils';
 
-	const roles: { key: Role; label: string; icon: typeof User }[] = [
-		{ key: 'pemohon', label: 'Pemohon', icon: User },
-		{ key: 'logistik', label: 'Logistik', icon: Truck }
-	];
+	// Role comes from the signed-in account now, so it is shown, not chosen.
+	const RoleIcon = $derived(auth.isLogistik ? Truck : User);
 
 	function resetData() {
 		requests.reset();
 		toast.success('Data dikembalikan ke contoh awal.');
+	}
+
+	function logout() {
+		auth.logout();
+		void goto('/login', { replaceState: true });
 	}
 </script>
 
@@ -44,25 +47,21 @@
 		</a>
 
 		<div class="ml-auto flex items-center gap-2">
-			<div class="flex rounded-[10px] border border-white/10 bg-white/8 p-[3px]">
-				{#each roles as role (role.key)}
-					{@const Icon = role.icon}
-					<button
-						type="button"
-						onclick={() => session.setRole(role.key)}
-						aria-pressed={session.role === role.key}
-						class={cn(
-							'flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-[12.5px] font-semibold transition-colors',
-							session.role === role.key
-								? 'bg-background text-foreground'
-								: 'text-navy-muted hover:text-navy-foreground'
-						)}
-					>
-						<Icon class="size-3.5" />
-						{role.label}
-					</button>
-				{/each}
-			</div>
+			{#if auth.user}
+				<div
+					class="flex items-center gap-2.5 rounded-[10px] border border-white/10 bg-white/8 py-1.5 pr-3.5 pl-2.5"
+				>
+					<span class="grid size-7 shrink-0 place-items-center rounded-md bg-white/10">
+						<RoleIcon class="size-3.5" />
+					</span>
+					<div class="leading-tight">
+						<div class="max-w-[9rem] truncate text-[12.5px] font-semibold">{auth.user.nama}</div>
+						<div class="text-navy-muted text-[10.5px]">
+							{auth.isLogistik ? 'Logistik' : 'Pemohon'}
+						</div>
+					</div>
+				</div>
+			{/if}
 
 			<Button
 				variant="ghost"
@@ -85,6 +84,17 @@
 				<Sun class="size-4 dark:hidden" />
 				<Moon class="hidden size-4 dark:block" />
 				<span class="sr-only">Ganti tema</span>
+			</Button>
+
+			<Button
+				variant="ghost"
+				size="icon"
+				onclick={logout}
+				title="Keluar"
+				class="text-navy-muted hover:text-navy-foreground size-9 hover:bg-white/10"
+			>
+				<LogOut class="size-4" />
+				<span class="sr-only">Keluar</span>
 			</Button>
 		</div>
 	</div>
