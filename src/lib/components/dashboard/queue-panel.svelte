@@ -13,11 +13,11 @@
 
 	let {
 		queue,
-		isLogistik,
+		isAdmin,
 		onOpen
 	}: {
 		queue: PurchaseRequest[];
-		isLogistik: boolean;
+		isAdmin: boolean;
 		onOpen: (id: string) => void;
 	} = $props();
 
@@ -26,10 +26,10 @@
 
 <Card.Root class="gap-0 p-[18px]">
 	<h3 class="text-sm font-semibold">
-		{isLogistik ? 'Perlu Ditindaklanjuti' : 'Menunggu Persetujuan'}
+		{isAdmin ? 'Perlu Ditindaklanjuti' : 'Menunggu Persetujuan'}
 	</h3>
 	<p class="text-muted-foreground mt-0.5 mb-4 text-xs">
-		{isLogistik ? 'Pengajuan yang menunggu keputusan Anda' : 'Pengajuan Anda yang sedang direview'}
+		{isAdmin ? 'Pengajuan yang menunggu keputusan Anda' : 'Pengajuan Anda yang sedang direview'}
 	</p>
 
 	{#if queue.length === 0}

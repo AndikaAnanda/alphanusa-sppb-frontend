@@ -17,6 +17,11 @@
 		requests.init();
 		auth.init();
 
+		// A stored token may have expired while the tab was closed. Asking the API
+		// who it belongs to both proves it still works and refreshes the profile;
+		// a rejection drops the session, which the route guard turns into /login.
+		if (auth.token) void auth.refresh().catch(() => auth.logout());
+
 		// Writes are debounced, so make sure the last one lands before we lose the tab.
 		const flush = () => requests.flush();
 		const flushIfHidden = () => {

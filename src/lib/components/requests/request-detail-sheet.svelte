@@ -26,10 +26,10 @@
 	const anggaran = $derived(req ? ANGGARAN[req.jenisAnggaran] : null);
 	const peruntukan = $derived(req ? PERUNTUKAN[req.peruntukan] : null);
 
-	/** Only logistik decides; the requester can resubmit or discard their own. */
-	const actions = $derived(auth.isLogistik && req ? transitionsFor(req.status) : []);
-	const canResubmit = $derived(!auth.isLogistik && req?.status === 'ditolak');
-	const canDiscardDraft = $derived(!auth.isLogistik && req?.status === 'draft');
+	/** Only the admin decides; the requester can resubmit or discard their own. */
+	const actions = $derived(auth.isAdmin && req ? transitionsFor(req.status) : []);
+	const canResubmit = $derived(!auth.isAdmin && req?.status === 'ditolak');
+	const canDiscardDraft = $derived(!auth.isAdmin && req?.status === 'draft');
 	const hasFooter = $derived(actions.length > 0 || canResubmit || canDiscardDraft);
 
 	let note = $state('');

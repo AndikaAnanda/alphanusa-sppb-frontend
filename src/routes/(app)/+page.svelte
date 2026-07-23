@@ -21,7 +21,7 @@
 			value: requests.pending.length,
 			icon: Clock,
 			tone: 'bg-status-diajukan-surface text-status-diajukan',
-			hint: auth.isLogistik ? 'Perlu tindakan Anda' : 'Sedang direview'
+			hint: auth.isAdmin ? 'Perlu tindakan Anda' : 'Sedang direview'
 		},
 		{
 			label: 'Sedang Diproses',
@@ -62,7 +62,7 @@
 	<BudgetPanel {active} all={requests.items} />
 	<QueuePanel
 		queue={requests.pending}
-		isLogistik={auth.isLogistik}
+		isAdmin={auth.isAdmin}
 		onOpen={(id) => (requests.openId = id)}
 	/>
 </div>

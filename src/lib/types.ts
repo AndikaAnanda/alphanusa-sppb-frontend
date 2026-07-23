@@ -6,12 +6,24 @@ export type StatusKey = 'draft' | 'diajukan' | 'disetujui' | 'diproses' | 'diter
 export type AnggaranKey = 'capex' | 'opex';
 export type PeruntukanKey = 'internal' | 'penjualan';
 export type PrioritasKey = 'normal' | 'segera' | 'mendesak';
-export type Role = 'pemohon' | 'pic';
+export type Role = 'admin' | 'pemohon';
 
-/** The signed-in account. `role` decides who may approve a request. */
+/** The signed-in account, as the auth API returns it. `role` decides who may approve. */
 export interface AuthUser {
-	nama: string;
+	id: number;
+	name: string;
 	email: string;
+	role: Role;
+	/** Only `GET /auth/me` returns this — the login response leaves it out. */
+	department?: string;
+}
+
+/** Body of `POST /auth/register`. */
+export interface RegisterPayload {
+	name: string;
+	email: string;
+	password: string;
+	department: string;
 	role: Role;
 }
 

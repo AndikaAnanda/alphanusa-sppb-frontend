@@ -17,7 +17,7 @@
 
 <PageHead
 	title="Daftar Pengajuan"
-	description={auth.isLogistik
+	description={auth.isAdmin
 		? 'Kelola dan proses seluruh pengajuan pembelian barang.'
 		: 'Pantau status pengajuan pembelian barang.'}
 >

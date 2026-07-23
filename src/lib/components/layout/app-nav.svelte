@@ -17,8 +17,8 @@
 	const isCurrent = (href: string) =>
 		href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
 
-	/** Logistik is the one who acts on the queue, so only they see the count. */
-	const pendingBadge = $derived(auth.isLogistik ? requests.pending.length : 0);
+	/** The admin is the one who acts on the queue, so only they see the count. */
+	const pendingBadge = $derived(auth.isAdmin ? requests.pending.length : 0);
 </script>
 
 <nav class="bg-card sticky top-15 z-20 border-b">

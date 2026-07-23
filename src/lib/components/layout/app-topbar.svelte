@@ -4,8 +4,8 @@
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import Moon from '@lucide/svelte/icons/moon';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import Sun from '@lucide/svelte/icons/sun';
-	import Truck from '@lucide/svelte/icons/truck';
 	import User from '@lucide/svelte/icons/user';
 	import { toggleMode } from 'mode-watcher';
 	import { toast } from 'svelte-sonner';
@@ -15,7 +15,7 @@
 	import { requests } from '$lib/state/requests.svelte';
 
 	// Role comes from the signed-in account now, so it is shown, not chosen.
-	const RoleIcon = $derived(auth.isLogistik ? Truck : User);
+	const RoleIcon = $derived(auth.isAdmin ? ShieldCheck : User);
 
 	function resetData() {
 		requests.reset();
@@ -55,9 +55,9 @@
 						<RoleIcon class="size-3.5" />
 					</span>
 					<div class="leading-tight">
-						<div class="max-w-[9rem] truncate text-[12.5px] font-semibold">{auth.user.nama}</div>
+						<div class="max-w-[9rem] truncate text-[12.5px] font-semibold">{auth.user.name}</div>
 						<div class="text-navy-muted text-[10.5px]">
-							{auth.isLogistik ? 'Logistik' : 'Pemohon'}
+							{auth.isAdmin ? 'Admin' : 'Pemohon'}
 						</div>
 					</div>
 				</div>
