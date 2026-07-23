@@ -27,6 +27,27 @@ export interface RegisterPayload {
 	role: Role;
 }
 
+/** How many requests fall under one classification, and what they are worth. */
+export interface DashboardBucket {
+	count: number;
+	value: number;
+}
+
+/** Everything `GET /dashboard` returns — the API does all the aggregating. */
+export interface DashboardStats {
+	pending: number;
+	approved: number;
+	processing: number;
+	received: number;
+	rejected: number;
+	draft: number;
+	active_value: number;
+	capex: DashboardBucket;
+	opex: DashboardBucket;
+	internal: DashboardBucket;
+	penjualan: DashboardBucket;
+}
+
 /** Someone a request can be routed to for approval. */
 export interface Pic {
 	id: string;
