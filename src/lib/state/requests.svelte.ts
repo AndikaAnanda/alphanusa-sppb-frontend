@@ -1,5 +1,14 @@
 import { getErrorMessage } from '$lib/api/client';
-import { deleteRequest, getRequest, listRequests, updateRequestStatus } from '$lib/api/requests';
+import {
+	approveRequest,
+	deleteRequest,
+	getRequest,
+	listRequests,
+	processRequest,
+	receiveRequest,
+	rejectRequest,
+	submitRequest
+} from '$lib/api/requests';
 import type {
 	AnggaranKey,
 	PurchaseRequest,
@@ -13,6 +22,17 @@ const emptyFilters = (): RequestFilters => ({
 	status: 'all',
 	anggaran: 'all'
 });
+
+/** Each status change has its own endpoint; pick it by the status being moved to. */
+const ACTION_BY_TARGET: Partial<
+	Record<StatusKey, (id: string, catatan?: string) => Promise<{ status: StatusKey }>>
+> = {
+	diajukan: submitRequest,
+	disetujui: approveRequest,
+	ditolak: rejectRequest,
+	diproses: processRequest,
+	diterima: receiveRequest
+};
 
 /**
  * Purchase requests, all of them served by the API.
@@ -127,9 +147,12 @@ class RequestStore {
 	 * detail sheet's call site reads the same as before.
 	 */
 	async transition(id: string, to: StatusKey, _oleh: string, catatan = '') {
-		await updateRequestStatus(id, to, catatan);
+		const action = ACTION_BY_TARGET[to];
+		if (!action) throw new Error(`Tidak ada aksi workflow untuk status "${to}".`);
+		await action(id, catatan);
 		// The sheet can be opened from either page, so refresh both rather than
-		// track which one is behind it.
+		// track which one is behind it. openDetail also pulls the fresh history,
+		// which the action responses (just `{status}`) do not carry.
 		await Promise.all([this.fetchList(), this.fetchQueue(), this.openDetail(id)]);
 	}
 

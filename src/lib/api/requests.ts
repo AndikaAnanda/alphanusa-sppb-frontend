@@ -136,17 +136,50 @@ export async function getRequest(id: string): Promise<PurchaseRequest> {
 	return toPurchaseRequest(data.data.request);
 }
 
-/** `oleh` is taken from the bearer token server-side, so it is not sent here. */
-export async function updateRequestStatus(
-	id: string,
-	status: StatusKey,
-	catatan = ''
-): Promise<void> {
-	await api.put(`/requests/${id}`, { status, catatan });
-}
-
 export async function deleteRequest(id: string): Promise<void> {
 	await api.delete(`/requests/${id}`);
+}
+
+export interface HistoryEntry {
+	status: StatusKey;
+	oleh: string;
+	catatan: string;
+}
+
+/**
+ * Dispatch for the five workflow actions — each is `POST /requests/{id}/{action}`
+ * with a `{catatan}` body, so one function covers them all. This replaces the
+ * old `PUT /requests/{id}` status update, which overwrote every other column.
+ *
+ * `oleh` is taken from the bearer token server-side, so it is not sent. The
+ * process/receive endpoints do not document a body, but the ignored `catatan`
+ * costs nothing and keeps the call shape uniform.
+ */
+async function postAction(
+	id: string,
+	action: 'submit' | 'approve' | 'reject' | 'process' | 'receive',
+	catatan: string
+): Promise<{ status: StatusKey }> {
+	const { data } = await api.post<{ data: { status: StatusKey } }>(`/requests/${id}/${action}`, {
+		catatan
+	});
+	return data.data;
+}
+
+export const submitRequest = (id: string, catatan = '') => postAction(id, 'submit', catatan);
+export const approveRequest = (id: string, catatan = '') => postAction(id, 'approve', catatan);
+export const rejectRequest = (id: string, catatan = '') => postAction(id, 'reject', catatan);
+export const processRequest = (id: string, catatan = '') => postAction(id, 'process', catatan);
+export const receiveRequest = (id: string, catatan = '') => postAction(id, 'receive', catatan);
+
+/**
+ * Available for callers that want just the trail, but the detail sheet does not
+ * use it: `GET /requests/{id}` already returns the history with timestamps,
+ * which this endpoint's payload omits.
+ */
+export async function getHistory(id: string): Promise<HistoryEntry[]> {
+	const { data } = await api.get<{ data: HistoryEntry[] }>(`/history/${id}`);
+	return data.data ?? [];
 }
 
 export interface CreateItemPayload {
@@ -171,7 +204,8 @@ export interface CreatePayload {
 
 /**
  * Creates the request. The payload carries no status, so the row lands on the
- * database default of `draft`; submitting for approval is a follow-up PUT.
+ * database default of `draft`; submitting for approval is a follow-up
+ * `submitRequest`.
  */
 export async function createRequest(
 	payload: CreatePayload

@@ -17,7 +17,7 @@
 	import * as Select from '$lib/components/ui/select';
 	import { Textarea } from '$lib/components/ui/textarea';
 	import { getErrorMessage } from '$lib/api/client';
-	import { createRequest, updateRequestStatus, uploadAttachment } from '$lib/api/requests';
+	import { createRequest, submitRequest, uploadAttachment } from '$lib/api/requests';
 	import { ANGGARAN, PERUNTUKAN, PRIORITAS } from '$lib/config/workflow';
 	import { picById, pics } from '$lib/data/pic';
 	import { blankItem } from '$lib/domain';
@@ -139,7 +139,7 @@
 			let submitted = !asDraft;
 			if (!asDraft) {
 				try {
-					await updateRequestStatus(String(created.id), 'diajukan');
+					await submitRequest(String(created.id));
 				} catch {
 					submitted = false;
 					toast.warning(`${created.kode} tersimpan sebagai draft`, {
