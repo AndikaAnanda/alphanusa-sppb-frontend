@@ -3,24 +3,16 @@
 	import Boxes from '@lucide/svelte/icons/boxes';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import Moon from '@lucide/svelte/icons/moon';
-	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import Sun from '@lucide/svelte/icons/sun';
 	import User from '@lucide/svelte/icons/user';
 	import { toggleMode } from 'mode-watcher';
-	import { toast } from 'svelte-sonner';
 
 	import { Button } from '$lib/components/ui/button';
 	import { auth } from '$lib/state/auth.svelte';
-	import { requests } from '$lib/state/requests.svelte';
 
 	// Role comes from the signed-in account now, so it is shown, not chosen.
 	const RoleIcon = $derived(auth.isAdmin ? ShieldCheck : User);
-
-	function resetData() {
-		requests.reset();
-		toast.success('Data dikembalikan ke contoh awal.');
-	}
 
 	function logout() {
 		auth.logout();
@@ -62,17 +54,6 @@
 					</div>
 				</div>
 			{/if}
-
-			<Button
-				variant="ghost"
-				size="icon"
-				onclick={resetData}
-				title="Muat ulang data contoh"
-				class="text-navy-muted hover:text-navy-foreground size-9 hover:bg-white/10"
-			>
-				<RotateCcw class="size-4" />
-				<span class="sr-only">Muat ulang data contoh</span>
-			</Button>
 
 			<Button
 				variant="ghost"

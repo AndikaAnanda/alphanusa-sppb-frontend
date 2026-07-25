@@ -3,10 +3,10 @@ import axios from 'axios';
 /** Falls back to the local backend so a fresh clone runs without an `.env`. */
 const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
 
-export const api = axios.create({
-	baseURL,
-	headers: { 'Content-Type': 'application/json' }
-});
+// No default Content-Type on purpose. Axios already sets `application/json`
+// for object bodies, and pinning it here would make axios serialise FormData
+// uploads to JSON instead of multipart — silently dropping the file.
+export const api = axios.create({ baseURL });
 
 /**
  * The token lives here rather than being read from the auth store so this

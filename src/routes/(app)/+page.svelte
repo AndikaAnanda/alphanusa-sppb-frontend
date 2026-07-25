@@ -101,11 +101,11 @@
 		internal={stats?.internal ?? empty}
 		penjualan={stats?.penjualan ?? empty}
 	/>
-	<!-- Still local: /dashboard returns figures only, and this panel needs the
-	     requests themselves. It moves across with the /requests integration. -->
+	<!-- /dashboard returns figures only, so the queue comes from its own
+	     `status=diajukan` query, loaded once by the (app) layout. -->
 	<QueuePanel
-		queue={requests.pending}
+		queue={requests.queue}
 		isAdmin={auth.isAdmin}
-		onOpen={(id) => (requests.openId = id)}
+		onOpen={(id) => void requests.openDetail(id)}
 	/>
 </div>

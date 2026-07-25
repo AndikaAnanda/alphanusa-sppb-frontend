@@ -1,148 +1,142 @@
-import { ACTIVE_STATUSES } from '$lib/config/workflow';
-import { seedRequests } from '$lib/data/seed';
-import { totalOf } from '$lib/domain';
-import { loadJSON, removeFile, saveJSON, STORE_KEY } from '$lib/storage';
-import type { PurchaseRequest, RequestFilters, StatusKey } from '$lib/types';
+import { getErrorMessage } from '$lib/api/client';
+import { deleteRequest, getRequest, listRequests, updateRequestStatus } from '$lib/api/requests';
+import type {
+	AnggaranKey,
+	PurchaseRequest,
+	RequestFilters,
+	RequestListMeta,
+	StatusKey
+} from '$lib/types';
 
 const emptyFilters = (): RequestFilters => ({
 	q: '',
 	status: 'all',
-	anggaran: 'all',
-	peruntukan: 'all'
+	anggaran: 'all'
 });
 
 /**
- * The single source of truth for purchase requests.
+ * Purchase requests, all of them served by the API.
  *
- * Hydrating from localStorage happens in `init()` rather than the constructor
- * so the module stays safe to import during SSR, where there is no storage.
+ * Nothing is cached in localStorage: the list is paginated and filtered
+ * server-side, so a stale local copy could never answer the query the user is
+ * actually looking at.
  */
 class RequestStore {
-	items = $state<PurchaseRequest[]>([]);
+	/** The current page of `/daftar`. */
+	list = $state<PurchaseRequest[]>([]);
+	meta = $state<RequestListMeta | null>(null);
 	filters = $state<RequestFilters>(emptyFilters());
-	/** Which request the detail sheet is showing, if any. */
+	page = $state(1);
+	readonly limit = 10;
+	loading = $state(false);
+	error = $state<string | null>(null);
+
+	/** The dashboard queue and the nav badge, from one `status=diajukan` query. */
+	queue = $state<PurchaseRequest[]>([]);
+	pendingCount = $state(0);
+
 	openId = $state<string | null>(null);
-	loaded = $state(false);
+	detail = $state<PurchaseRequest | null>(null);
+	detailLoading = $state(false);
+	detailError = $state<string | null>(null);
 
-	/** Pending debounced write, if one is scheduled. */
-	#saveTimer: ReturnType<typeof setTimeout> | null = null;
-	#pending: PurchaseRequest[] | null = null;
-
-	init() {
-		if (this.loaded) return;
-		const stored = loadJSON<PurchaseRequest[]>(STORE_KEY);
-		this.items = stored?.length ? stored : seedRequests();
-		this.loaded = true;
-	}
-
-	/**
-	 * Call from an $effect once loaded.
-	 *
-	 * Snapshotting reads through the whole `$state` proxy, which is what
-	 * subscribes this effect to nested edits — a price we have to pay. The
-	 * serialising and the *synchronous* localStorage write are what actually
-	 * block the main thread, so those are debounced: a burst of edits (typing a
-	 * price into the items table) collapses into one write instead of one per
-	 * keystroke.
-	 */
-	persist() {
-		if (!this.loaded) return;
-		this.#pending = $state.snapshot(this.items) as PurchaseRequest[];
-		if (this.#saveTimer !== null) return;
-		this.#saveTimer = setTimeout(() => {
-			this.#saveTimer = null;
-			this.flush();
-		}, 250);
-	}
-
-	/** Write any debounced changes out now — used before the tab goes away. */
-	flush() {
-		if (this.#saveTimer !== null) {
-			clearTimeout(this.#saveTimer);
-			this.#saveTimer = null;
-		}
-		if (this.#pending === null) return;
-		saveJSON(STORE_KEY, this.#pending);
-		this.#pending = null;
-	}
-
+	/** What the detail sheet renders. */
 	get open(): PurchaseRequest | null {
-		return this.items.find((r) => r.id === this.openId) ?? null;
+		return this.detail;
 	}
 
-	get pending(): PurchaseRequest[] {
-		return this.items.filter((r) => r.status === 'diajukan');
+	async fetchList() {
+		this.loading = true;
+		this.error = null;
+		try {
+			const { q, status, anggaran } = this.filters;
+			const { data, meta } = await listRequests({
+				page: this.page,
+				limit: this.limit,
+				search: q || undefined,
+				status: status === 'all' ? undefined : status,
+				jenis_anggaran: anggaran === 'all' ? undefined : anggaran
+			});
+			this.list = data;
+			this.meta = meta;
+		} catch (err) {
+			this.error = getErrorMessage(err, 'Gagal memuat daftar pengajuan.');
+		} finally {
+			this.loading = false;
+		}
 	}
 
-	get active(): PurchaseRequest[] {
-		return this.items.filter((r) => ACTIVE_STATUSES.includes(r.status));
-	}
-
-	countByStatus(status: StatusKey): number {
-		return this.items.filter((r) => r.status === status).length;
-	}
-
-	/** Requests matching the current filter bar, newest first. */
-	get filtered(): PurchaseRequest[] {
-		const { q, status, anggaran, peruntukan } = this.filters;
-		const needle = q.trim().toLowerCase();
-
-		return this.items.filter((r) => {
-			if (status !== 'all' && r.status !== status) return false;
-			if (anggaran !== 'all' && r.jenisAnggaran !== anggaran) return false;
-			if (peruntukan !== 'all' && r.peruntukan !== peruntukan) return false;
-			if (!needle) return true;
-
-			const haystack = [r.judul, r.kode, r.pemohon, r.departemen, ...r.items.map((i) => i.nama)]
-				.join(' ')
-				.toLowerCase();
-			return haystack.includes(needle);
-		});
+	/** Any filter change starts over at page one — page 3 of the old query is meaningless. */
+	applyFilters(partial: Partial<RequestFilters>) {
+		this.filters = { ...this.filters, ...partial };
+		this.page = 1;
+		void this.fetchList();
 	}
 
 	get hasActiveFilters(): boolean {
-		const { q, status, anggaran, peruntukan } = this.filters;
-		return Boolean(q) || status !== 'all' || anggaran !== 'all' || peruntukan !== 'all';
+		const { q, status, anggaran } = this.filters;
+		return Boolean(q) || status !== 'all' || anggaran !== 'all';
 	}
 
 	resetFilters() {
 		this.filters = emptyFilters();
+		this.page = 1;
+		void this.fetchList();
 	}
 
-	add(req: PurchaseRequest) {
-		this.items = [req, ...this.items];
+	setPage(p: number) {
+		this.page = p;
+		void this.fetchList();
 	}
 
-	/** Move a request to `to`, appending the audit-trail entry the timeline reads. */
-	transition(id: string, to: StatusKey, oleh: string, catatan = '') {
-		this.items = this.items.map((r) =>
-			r.id === id
-				? {
-						...r,
-						status: to,
-						riwayat: [...r.riwayat, { status: to, oleh, catatan, waktu: new Date().toISOString() }]
-					}
-				: r
-		);
+	async fetchQueue() {
+		try {
+			const { data, meta } = await listRequests({ page: 1, limit: 4, status: 'diajukan' });
+			this.queue = data;
+			this.pendingCount = meta.total;
+		} catch {
+			// The queue is a secondary read on every page; a failure here should not
+			// put an error banner in front of whatever the user came to do.
+			this.queue = [];
+			this.pendingCount = 0;
+		}
 	}
 
-	remove(id: string) {
-		const target = this.items.find((r) => r.id === id);
-		target?.lampiran.forEach((l) => removeFile(l.id));
-		this.items = this.items.filter((r) => r.id !== id);
-		if (this.openId === id) this.openId = null;
+	async openDetail(id: string) {
+		this.openId = id;
+		this.detail = null;
+		this.detailError = null;
+		this.detailLoading = true;
+		try {
+			this.detail = await getRequest(id);
+		} catch (err) {
+			this.detailError = getErrorMessage(err, 'Gagal memuat rincian pengajuan.');
+		} finally {
+			this.detailLoading = false;
+		}
 	}
 
-	/** Throw away local data and start again from the dummy set. */
-	reset() {
-		this.items.forEach((r) => r.lampiran.forEach((l) => removeFile(l.id)));
-		this.items = seedRequests();
+	closeDetail() {
 		this.openId = null;
-		this.resetFilters();
+		this.detail = null;
+		this.detailError = null;
 	}
 
-	totalValue(list: PurchaseRequest[] = this.items): number {
-		return list.reduce((sum, r) => sum + totalOf(r), 0);
+	/**
+	 * `oleh` comes from the bearer token server-side; the parameter stays so the
+	 * detail sheet's call site reads the same as before.
+	 */
+	async transition(id: string, to: StatusKey, _oleh: string, catatan = '') {
+		await updateRequestStatus(id, to, catatan);
+		// The sheet can be opened from either page, so refresh both rather than
+		// track which one is behind it.
+		await Promise.all([this.fetchList(), this.fetchQueue(), this.openDetail(id)]);
+	}
+
+	async remove(id: string) {
+		await deleteRequest(id);
+		this.closeDetail();
+		await Promise.all([this.fetchList(), this.fetchQueue()]);
 	}
 }
 

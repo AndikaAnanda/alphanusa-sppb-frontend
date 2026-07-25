@@ -17,9 +17,9 @@ const itemSchema = z.object({
 export const pengajuanSchema = z
 	.object({
 		judul: z.string().trim().min(1, 'Judul pengajuan wajib diisi.'),
-		pemohon: z.string().trim().min(1, 'Nama pemohon wajib diisi.'),
 		departemen: z.string().trim().min(1, 'Departemen wajib diisi.'),
-		picId: z.string().min(1, 'Pilih PIC tujuan pengajuan.'),
+		// Notification-only: the API has no field for it, so nothing is required.
+		picId: z.string().default(''),
 		jenisAnggaran: z.enum(['capex', 'opex']),
 		peruntukan: z.enum(['internal', 'penjualan']),
 		namaProyek: z.string().trim().default(''),

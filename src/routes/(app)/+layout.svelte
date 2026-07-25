@@ -5,8 +5,21 @@
 	import AppTopbar from '$lib/components/layout/app-topbar.svelte';
 	import RequestDetailSheet from '$lib/components/requests/request-detail-sheet.svelte';
 	import { auth } from '$lib/state/auth.svelte';
+	import { requests } from '$lib/state/requests.svelte';
 
 	let { children } = $props();
+
+	// Loaded here rather than on the dashboard because the nav badge reads the
+	// same figures and the nav is rendered on every page in this group. An
+	// effect rather than onMount: this layout mounts before the root has
+	// hydrated auth, so the role is not known yet at that point.
+	let queueRequested = false;
+	$effect(() => {
+		if (auth.isAdmin && !queueRequested) {
+			queueRequested = true;
+			void requests.fetchQueue();
+		}
+	});
 
 	// There is no server to guard these routes — everything is prerendered and
 	// served statically — so the check runs here, once auth has hydrated from

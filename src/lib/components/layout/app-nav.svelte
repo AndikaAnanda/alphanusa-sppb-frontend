@@ -18,7 +18,7 @@
 		href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
 
 	/** The admin is the one who acts on the queue, so only they see the count. */
-	const pendingBadge = $derived(auth.isAdmin ? requests.pending.length : 0);
+	const pendingBadge = $derived(auth.isAdmin ? requests.pendingCount : 0);
 </script>
 
 <nav class="bg-card sticky top-15 z-20 border-b">

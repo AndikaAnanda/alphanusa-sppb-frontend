@@ -125,9 +125,17 @@ export interface OptionCard<V extends string> {
 	dot?: string;
 }
 
+/** Only what `GET /requests` can actually filter on — see `ListParams`. */
 export interface RequestFilters {
 	q: string;
 	status: StatusKey | 'all';
 	anggaran: AnggaranKey | 'all';
-	peruntukan: PeruntukanKey | 'all';
+}
+
+/** Pagination block returned alongside every request list. */
+export interface RequestListMeta {
+	page: number;
+	limit: number;
+	total: number;
+	pages: number;
 }

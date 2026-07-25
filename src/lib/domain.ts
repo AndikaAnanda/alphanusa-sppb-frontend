@@ -16,19 +16,6 @@ export const isActive = (r: PurchaseRequest): boolean => ACTIVE_STATUSES.include
 
 export const transitionsFor = (status: StatusKey) => FLOW[status] ?? [];
 
-/**
- * Next sequential code, continuing whatever year prefix the newest request uses
- * so the numbering does not reset when the app is opened in a later year.
- */
-export function nextKode(requests: PurchaseRequest[]): string {
-	const year = new Date().getFullYear();
-	const nums = requests
-		.map((r) => Number.parseInt(r.kode?.split('-')[2] ?? '', 10))
-		.filter((n) => !Number.isNaN(n));
-	const next = (nums.length ? Math.max(...nums) : 0) + 1;
-	return `PR-${year}-${String(next).padStart(3, '0')}`;
-}
-
 export const blankItem = (): ItemBarang => ({
 	id: uid(),
 	nama: '',

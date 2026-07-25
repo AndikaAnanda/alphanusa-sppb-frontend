@@ -1,10 +1,13 @@
 <script lang="ts">
 	import Briefcase from '@lucide/svelte/icons/briefcase';
+	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import Send from '@lucide/svelte/icons/send';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import { toast } from 'svelte-sonner';
 
+	import { getErrorMessage } from '$lib/api/client';
 	import AnggaranChip from '$lib/components/chips/anggaran-chip.svelte';
 	import PrioritasChip from '$lib/components/chips/prioritas-chip.svelte';
 	import StatusChip from '$lib/components/chips/status-chip.svelte';
@@ -33,36 +36,77 @@
 	const hasFooter = $derived(actions.length > 0 || canResubmit || canDiscardDraft);
 
 	let note = $state('');
+	let acting = $state(false);
 
-	function apply(to: StatusKey) {
-		if (!req) return;
-		requests.transition(req.id, to, auth.actorFor(req.pemohon), note.trim());
-		note = '';
-		toast.success(`${req.kode} diperbarui`, { description: `Status menjadi “${to}”.` });
+	async function apply(to: StatusKey) {
+		if (!req || acting) return;
+		const kode = req.kode;
+		acting = true;
+		try {
+			await requests.transition(req.id, to, auth.actorFor(req.pemohon), note.trim());
+			note = '';
+			toast.success(`${kode} diperbarui`, { description: `Status menjadi “${to}”.` });
+		} catch (err) {
+			toast.error('Gagal memperbarui status', { description: getErrorMessage(err) });
+		} finally {
+			acting = false;
+		}
 	}
 
-	function discard() {
-		if (!req) return;
+	async function discard() {
+		if (!req || acting) return;
 		const kode = req.kode;
-		requests.remove(req.id);
-		toast.success(`${kode} dihapus.`);
+		acting = true;
+		try {
+			await requests.remove(req.id);
+			toast.success(`${kode} dihapus.`);
+		} catch (err) {
+			toast.error('Gagal menghapus pengajuan', { description: getErrorMessage(err) });
+		} finally {
+			acting = false;
+		}
 	}
 
 	function onOpenChange(open: boolean) {
 		if (!open) {
-			requests.openId = null;
+			requests.closeDetail();
 			note = '';
 		}
 	}
 </script>
 
-<Sheet.Root open={Boolean(req)} {onOpenChange}>
-	{#if req && anggaran && peruntukan}
-		{@const PeruntukanIcon = peruntukan.icon}
-		<Sheet.Content
-			side="right"
-			class="bg-background flex w-full flex-col gap-0 p-0 sm:max-w-[560px]"
-		>
+<!-- Opens on the id, not the loaded request, so the panel can show its own
+     loading state instead of appearing only once the fetch lands. -->
+<Sheet.Root open={Boolean(requests.openId)} {onOpenChange}>
+	<Sheet.Content side="right" class="bg-background flex w-full flex-col gap-0 p-0 sm:max-w-[560px]">
+		{#if requests.detailLoading}
+			<Sheet.Header class="bg-card gap-0 border-b p-5 pr-14">
+				<Sheet.Title class="font-display text-[17px] font-semibold">Memuat…</Sheet.Title>
+				<Sheet.Description class="sr-only">Memuat rincian pengajuan</Sheet.Description>
+			</Sheet.Header>
+			<div class="text-muted-foreground flex flex-1 items-center justify-center gap-2 text-[13px]">
+				<LoaderCircle class="size-4 animate-spin" />
+				Memuat rincian…
+			</div>
+		{:else if requests.detailError}
+			<Sheet.Header class="bg-card gap-0 border-b p-5 pr-14">
+				<Sheet.Title class="font-display text-[17px] font-semibold">Gagal memuat</Sheet.Title>
+				<Sheet.Description class="sr-only">Rincian pengajuan gagal dimuat</Sheet.Description>
+			</Sheet.Header>
+			<div class="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+				<TriangleAlert class="text-destructive size-6" />
+				<p class="text-[13px]">{requests.detailError}</p>
+				<Button
+					variant="outline"
+					size="sm"
+					onclick={() => requests.openId && requests.openDetail(requests.openId)}
+				>
+					<RotateCcw class="size-3.5" />
+					Coba lagi
+				</Button>
+			</div>
+		{:else if req && anggaran && peruntukan}
+			{@const PeruntukanIcon = peruntukan.icon}
 			<Sheet.Header class="bg-card gap-0 border-b p-5 pr-14">
 				<div class="flex flex-wrap items-center gap-2">
 					<span class="text-muted-foreground font-mono text-[11.5px] font-semibold">
@@ -87,11 +131,11 @@
 					<dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 						<div class="bg-card rounded-[10px] border px-3 py-2.5">
 							<dt class="text-muted-foreground text-[11px] font-medium">Pemohon</dt>
-							<dd class="mt-0.5 text-[13.5px] font-semibold">{req.pemohon}</dd>
+							<dd class="mt-0.5 text-[13.5px] font-semibold">{req.pemohon || '—'}</dd>
 						</div>
 						<div class="bg-card rounded-[10px] border px-3 py-2.5">
 							<dt class="text-muted-foreground text-[11px] font-medium">Departemen</dt>
-							<dd class="mt-0.5 text-[13.5px] font-semibold">{req.departemen}</dd>
+							<dd class="mt-0.5 text-[13.5px] font-semibold">{req.departemen || '—'}</dd>
 						</div>
 						<div class="bg-card rounded-[10px] border px-3 py-2.5">
 							<dt class="text-muted-foreground text-[11px] font-medium">Peruntukan</dt>
@@ -209,6 +253,7 @@
 							<Button
 								variant={action.variant}
 								class={cn(action.class)}
+								disabled={acting}
 								onclick={() => apply(action.to)}
 							>
 								<Icon class="size-4" />
@@ -217,13 +262,14 @@
 						{/each}
 
 						{#if canDiscardDraft}
-							<Button onclick={() => apply('diajukan')}>
+							<Button disabled={acting} onclick={() => apply('diajukan')}>
 								<Send class="size-4" />
-								Ajukan ke Logistik
+								Ajukan ke Admin
 							</Button>
 							<Button
 								variant="outline"
 								class="border-destructive/30 text-destructive hover:bg-destructive/10"
+								disabled={acting}
 								onclick={discard}
 							>
 								<Trash2 class="size-4" />
@@ -232,7 +278,7 @@
 						{/if}
 
 						{#if canResubmit}
-							<Button onclick={() => apply('diajukan')}>
+							<Button disabled={acting} onclick={() => apply('diajukan')}>
 								<RotateCcw class="size-4" />
 								Ajukan Ulang
 							</Button>
@@ -240,8 +286,8 @@
 					</div>
 				</Sheet.Footer>
 			{/if}
-		</Sheet.Content>
-	{/if}
+		{/if}
+	</Sheet.Content>
 </Sheet.Root>
 
 {#snippet sectionLabel(text: string)}
