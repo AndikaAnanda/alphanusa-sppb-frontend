@@ -126,7 +126,7 @@
 				</div>
 			</Sheet.Header>
 
-			<ScrollArea class="flex-1">
+			<ScrollArea class="min-h-0 flex-1">
 				<div class="px-5 py-4.5">
 					<dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 						<div class="bg-card rounded-[10px] border px-3 py-2.5">
