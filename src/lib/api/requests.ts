@@ -34,6 +34,7 @@ interface ApiRequestRow {
 	tanggal_dibutuhkan?: string;
 	justifikasi?: string;
 	created_at?: string;
+	pic_ids?: number[];
 	// Preloaded relations come back under their Go field names (PascalCase),
 	// while the scalar columns above stay snake_case. The lowercase variants are
 	// kept as a fallback in case the backend later adds json tags.
@@ -92,11 +93,7 @@ function toPurchaseRequest(row: ApiRequestRow): PurchaseRequest {
 		prioritas: row.prioritas || 'normal',
 		tanggalDibutuhkan: row.tanggal_dibutuhkan ?? '',
 		justifikasi: row.justifikasi ?? '',
-		// The backend has no PIC concept — the admin role replaced it. The detail
-		// sheet already guards this block with `{#if req.picNama}`.
-		picId: '',
-		picNama: '',
-		picWhatsapp: '',
+		picIds: row.pic_ids ?? [],
 		dibuatPada: row.created_at ?? '',
 		status: row.status,
 		items: items.map((i) => ({
@@ -200,6 +197,8 @@ export interface CreatePayload {
 	tanggal_dibutuhkan: string;
 	justifikasi: string;
 	items: CreateItemPayload[];
+	/** User ids of the admins to notify. Empty when none is nominated. */
+	pic_ids: number[];
 }
 
 /**

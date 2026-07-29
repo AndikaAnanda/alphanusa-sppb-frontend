@@ -8,7 +8,6 @@
 	import AttachmentPicker from '$lib/components/form/attachment-picker.svelte';
 	import ItemsTable from '$lib/components/form/items-table.svelte';
 	import OptionCards from '$lib/components/form/option-cards.svelte';
-	import PicPicker from '$lib/components/form/pic-picker.svelte';
 	import PageHead from '$lib/components/layout/page-head.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
@@ -19,9 +18,7 @@
 	import { getErrorMessage } from '$lib/api/client';
 	import { createRequest, submitRequest, uploadAttachment } from '$lib/api/requests';
 	import { ANGGARAN, PERUNTUKAN, PRIORITAS } from '$lib/config/workflow';
-	import { picById, pics } from '$lib/data/pic';
 	import { blankItem } from '$lib/domain';
-	import { waLink } from '$lib/format';
 	import { fieldErrors, pengajuanSchema } from '$lib/schema';
 	import { auth } from '$lib/state/auth.svelte';
 	import { dataUrlToBlob } from '$lib/storage';
@@ -37,8 +34,6 @@
 
 	let judul = $state('');
 	let departemen = $state('');
-	// Notification only — the API has no field for it, so it may be left blank.
-	let picId = $state('');
 	let jenisAnggaran = $state<AnggaranKey>('opex');
 	let peruntukan = $state<PeruntukanKey>('internal');
 	let namaProyek = $state('');
@@ -78,7 +73,6 @@
 		const parsed = pengajuanSchema.safeParse({
 			judul,
 			departemen,
-			picId,
 			jenisAnggaran,
 			peruntukan,
 			namaProyek,
@@ -97,7 +91,6 @@
 		errors = {};
 		submitting = true;
 		const data = parsed.data;
-		const pic = picById(data.picId);
 
 		try {
 			const created = await createRequest({
@@ -109,6 +102,9 @@
 				prioritas: data.prioritas,
 				tanggal_dibutuhkan: data.tanggalDibutuhkan,
 				justifikasi: data.justifikasi,
+				// Only one admin exists, so no picker is shown — the backend fills the
+				// default recipient. The field is still sent to satisfy the contract.
+				pic_ids: [],
 				items: data.items
 					.filter((i) => i.nama.trim() && Number(i.qty) > 0)
 					.map((i) => ({
@@ -149,13 +145,7 @@
 			}
 
 			toast.success(`${created.kode} tersimpan`, {
-				description: submitted ? 'Pengajuan telah diajukan.' : 'Disimpan sebagai draft.',
-				action: pic
-					? {
-							label: `WhatsApp ${pic.nama.split(' ')[0]}`,
-							onClick: () => window.open(waLink(pic.whatsapp), '_blank')
-						}
-					: undefined
+				description: submitted ? 'Pengajuan telah diajukan.' : 'Disimpan sebagai draft.'
 			});
 			await goto('/daftar');
 		} catch (err) {
@@ -239,17 +229,7 @@
 		</div>
 	</div>
 
-	{@render section(2, 'Notifikasi WhatsApp')}
-	<div class="mb-5.5 space-y-2">
-		<Label>Beri tahu PIC <span class="text-muted-foreground font-normal">(opsional)</span></Label>
-		<PicPicker options={pics} bind:value={picId} />
-		<p class="text-muted-foreground text-[11.5px]">
-			Hanya pintasan WhatsApp setelah pengajuan tersimpan — pilihan ini belum dikirim ke sistem,
-			jadi persetujuan tetap ditangani admin mana pun.
-		</p>
-	</div>
-
-	{@render section(3, 'Klasifikasi Anggaran')}
+	{@render section(2, 'Klasifikasi Anggaran')}
 	<div class="mb-5.5 space-y-4">
 		<div class="space-y-2">
 			<Label>Jenis anggaran</Label>
@@ -280,12 +260,12 @@
 		</div>
 	</div>
 
-	{@render section(4, 'Rincian Barang')}
+	{@render section(3, 'Rincian Barang')}
 	<div class={cn('mb-5.5', errors.items && 'ring-destructive/40 rounded-lg ring-1')}>
 		<ItemsTable bind:items />
 	</div>
 
-	{@render section(5, 'Justifikasi')}
+	{@render section(4, 'Justifikasi')}
 	<div class="mb-5.5 space-y-1.5">
 		<Label for="justifikasi">Alasan / kebutuhan</Label>
 		<Textarea
@@ -296,7 +276,7 @@
 		/>
 	</div>
 
-	{@render section(6, 'Lampiran Pendukung')}
+	{@render section(5, 'Lampiran Pendukung')}
 	<div class="mb-5.5">
 		<AttachmentPicker bind:lampiran />
 	</div>

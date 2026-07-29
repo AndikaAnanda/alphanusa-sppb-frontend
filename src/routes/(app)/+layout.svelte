@@ -6,6 +6,7 @@
 	import RequestDetailSheet from '$lib/components/requests/request-detail-sheet.svelte';
 	import { auth } from '$lib/state/auth.svelte';
 	import { requests } from '$lib/state/requests.svelte';
+	import { users } from '$lib/state/users.svelte';
 
 	let { children } = $props();
 
@@ -18,6 +19,16 @@
 		if (auth.isAdmin && !queueRequested) {
 			queueRequested = true;
 			void requests.fetchQueue();
+		}
+	});
+
+	// The roster feeds the admin picker on /buat and resolves pic ids to names
+	// in the detail sheet, so everyone signed in needs it, not just admins.
+	let usersRequested = false;
+	$effect(() => {
+		if (auth.isAuthenticated && !usersRequested) {
+			usersRequested = true;
+			void users.load();
 		}
 	});
 

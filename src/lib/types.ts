@@ -48,13 +48,13 @@ export interface DashboardStats {
 	penjualan: DashboardBucket;
 }
 
-/** Someone a request can be routed to for approval. */
-export interface Pic {
-	id: string;
-	nama: string;
-	jabatan: string;
-	/** Digits only, country code included — ready for a wa.me link. */
-	whatsapp: string;
+/** A user record as `GET /users` returns it. */
+export interface AppUser {
+	id: number;
+	name: string;
+	email: string;
+	department: string;
+	role: Role;
 }
 
 export interface ItemBarang {
@@ -100,14 +100,8 @@ export interface PurchaseRequest {
 	prioritas: PrioritasKey;
 	tanggalDibutuhkan: string;
 	justifikasi: string;
-	/**
-	 * Who the request was sent to for approval. Name and number are copied in
-	 * rather than looked up by id so an old request keeps showing the person it
-	 * was actually sent to, even after the PIC roster changes.
-	 */
-	picId: string;
-	picNama: string;
-	picWhatsapp: string;
+	/** User ids of the admins the request was routed to, from `pic_ids`. */
+	picIds: number[];
 	dibuatPada: string;
 	status: StatusKey;
 	items: ItemBarang[];

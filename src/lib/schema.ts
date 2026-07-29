@@ -18,8 +18,8 @@ export const pengajuanSchema = z
 	.object({
 		judul: z.string().trim().min(1, 'Judul pengajuan wajib diisi.'),
 		departemen: z.string().trim().min(1, 'Departemen wajib diisi.'),
-		// Notification-only: the API has no field for it, so nothing is required.
-		picId: z.string().default(''),
+		// The nominated admins (`pic`) are optional and unvalidated, so they are
+		// kept out of this schema and read straight from the form state.
 		jenisAnggaran: z.enum(['capex', 'opex']),
 		peruntukan: z.enum(['internal', 'penjualan']),
 		namaProyek: z.string().trim().default(''),
@@ -70,6 +70,34 @@ export const registerSchema = z.object({
 });
 
 export type RegisterInput = z.input<typeof registerSchema>;
+
+/**
+ * The admin's create/edit user form. Password is required when creating but
+ * optional when editing (blank keeps the existing one), so the rule lives in
+ * `superRefine` where it can see the `isEdit` flag.
+ */
+export const userFormSchema = z
+	.object({
+		name: z.string().trim().min(2, 'Nama minimal 2 karakter.'),
+		email: z.email('Format email tidak valid.'),
+		department: z.string().trim().min(1, 'Departemen wajib diisi.'),
+		role: z.enum(['admin', 'pemohon']),
+		password: z.string(),
+		isEdit: z.boolean()
+	})
+	.superRefine((data, ctx) => {
+		if (data.password && data.password.length < 6) {
+			ctx.addIssue({
+				code: 'custom',
+				path: ['password'],
+				message: 'Password minimal 6 karakter.'
+			});
+		} else if (!data.isEdit && !data.password) {
+			ctx.addIssue({ code: 'custom', path: ['password'], message: 'Password wajib diisi.' });
+		}
+	});
+
+export type UserFormInput = z.input<typeof userFormSchema>;
 
 /** Flattens zod issues into `{ field: message }` for inline display. */
 export function fieldErrors(error: z.ZodError): Record<string, string> {
