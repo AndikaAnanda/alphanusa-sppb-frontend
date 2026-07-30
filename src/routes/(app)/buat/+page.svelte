@@ -8,7 +8,6 @@
 	import AttachmentPicker from '$lib/components/form/attachment-picker.svelte';
 	import ItemsTable from '$lib/components/form/items-table.svelte';
 	import OptionCards from '$lib/components/form/option-cards.svelte';
-	import PicPicker from '$lib/components/form/pic-picker.svelte';
 	import PageHead from '$lib/components/layout/page-head.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
@@ -16,29 +15,25 @@
 	import { Label } from '$lib/components/ui/label';
 	import * as Select from '$lib/components/ui/select';
 	import { Textarea } from '$lib/components/ui/textarea';
+	import { getErrorMessage } from '$lib/api/client';
+	import { createRequest, submitRequest, uploadAttachment } from '$lib/api/requests';
 	import { ANGGARAN, PERUNTUKAN, PRIORITAS } from '$lib/config/workflow';
-	import { picById, pics } from '$lib/data/pic';
-	import { blankItem, nextKode, uid } from '$lib/domain';
+	import { blankItem } from '$lib/domain';
 	import { fieldErrors, pengajuanSchema } from '$lib/schema';
-	import { requests } from '$lib/state/requests.svelte';
-	import { saveFile } from '$lib/storage';
+	import { auth } from '$lib/state/auth.svelte';
+	import { dataUrlToBlob } from '$lib/storage';
 	import type {
 		AnggaranKey,
 		ItemBarang,
 		OptionCard,
 		PendingLampiran,
 		PeruntukanKey,
-		PrioritasKey,
-		PurchaseRequest,
-		StatusKey
+		PrioritasKey
 	} from '$lib/types';
 	import { cn } from '$lib/utils';
 
 	let judul = $state('');
-	let pemohon = $state('');
 	let departemen = $state('');
-	// Left empty on purpose — routing an approval is too important to default.
-	let picId = $state('');
 	let jenisAnggaran = $state<AnggaranKey>('opex');
 	let peruntukan = $state<PeruntukanKey>('internal');
 	let namaProyek = $state('');
@@ -72,12 +67,12 @@
 		label: meta.label
 	}));
 
-	function submit(asDraft: boolean) {
+	async function submit(asDraft: boolean) {
+		if (submitting) return;
+
 		const parsed = pengajuanSchema.safeParse({
 			judul,
-			pemohon,
 			departemen,
-			picId,
 			jenisAnggaran,
 			peruntukan,
 			namaProyek,
@@ -96,63 +91,74 @@
 		errors = {};
 		submitting = true;
 		const data = parsed.data;
-		const pic = picById(data.picId);
 
-		// Bytes go to their own storage keys; the request only carries metadata.
-		for (const l of lampiran) saveFile(l.id, l.dataUrl);
+		try {
+			const created = await createRequest({
+				judul: data.judul,
+				departemen: data.departemen,
+				jenis_anggaran: data.jenisAnggaran,
+				peruntukan: data.peruntukan,
+				nama_proyek: data.peruntukan === 'penjualan' ? data.namaProyek : undefined,
+				prioritas: data.prioritas,
+				tanggal_dibutuhkan: data.tanggalDibutuhkan,
+				justifikasi: data.justifikasi,
+				// Only one admin exists, so no picker is shown — the backend fills the
+				// default recipient. The field is still sent to satisfy the contract.
+				pic_ids: [],
+				items: data.items
+					.filter((i) => i.nama.trim() && Number(i.qty) > 0)
+					.map((i) => ({
+						nama: i.nama.trim(),
+						spesifikasi: i.spesifikasi,
+						qty: Number(i.qty),
+						satuan: i.satuan,
+						harga_satuan: Number(i.hargaSatuan) || 0
+					}))
+			});
 
-		const status: StatusKey = asDraft ? 'draft' : 'diajukan';
-		const now = new Date().toISOString();
-
-		const req: PurchaseRequest = {
-			id: uid(),
-			kode: nextKode(requests.items),
-			judul: data.judul,
-			pemohon: data.pemohon,
-			departemen: data.departemen,
-			jenisAnggaran: data.jenisAnggaran,
-			peruntukan: data.peruntukan,
-			namaProyek: data.peruntukan === 'penjualan' ? data.namaProyek : '',
-			prioritas: data.prioritas,
-			tanggalDibutuhkan: data.tanggalDibutuhkan,
-			justifikasi: data.justifikasi,
-			picId: data.picId,
-			picNama: pic?.nama ?? '',
-			picWhatsapp: pic?.whatsapp ?? '',
-			status,
-			dibuatPada: now,
-			items: data.items
-				.filter((i) => i.nama.trim() && Number(i.qty) > 0)
-				.map((i) => ({
-					...i,
-					nama: i.nama.trim(),
-					qty: Number(i.qty),
-					hargaSatuan: Number(i.hargaSatuan) || 0
-				})),
-			lampiran: lampiran.map(({ id, nama, ukuran, tipe }) => ({ id, nama, ukuran, tipe })),
-			riwayat: [
-				{
-					status,
-					oleh: data.pemohon,
-					catatan: asDraft ? 'Disimpan sebagai draft.' : '',
-					waktu: now
+			// Uploads need the id, so they can only run now. One at a time: there
+			// are rarely many, and a partial failure stays easy to report.
+			const gagal: string[] = [];
+			for (const l of lampiran) {
+				try {
+					await uploadAttachment(created.id, await dataUrlToBlob(l.dataUrl), l.nama);
+				} catch {
+					gagal.push(l.nama);
 				}
-			]
-		};
+			}
+			if (gagal.length > 0) {
+				toast.warning('Sebagian lampiran gagal diunggah', { description: gagal.join(', ') });
+			}
 
-		requests.add(req);
-		toast.success(`${req.kode} tersimpan`, {
-			description: asDraft
-				? 'Disimpan sebagai draft.'
-				: `Pengajuan dikirim ke ${pic?.nama ?? 'PIC'}.`
-		});
-		void goto('/daftar');
+			// The payload carries no status, so the row lands as a draft; sending it
+			// for approval is a second call.
+			let submitted = !asDraft;
+			if (!asDraft) {
+				try {
+					await submitRequest(String(created.id));
+				} catch {
+					submitted = false;
+					toast.warning(`${created.kode} tersimpan sebagai draft`, {
+						description: 'Gagal mengubah status ke diajukan — ajukan ulang dari daftar.'
+					});
+				}
+			}
+
+			toast.success(`${created.kode} tersimpan`, {
+				description: submitted ? 'Pengajuan telah diajukan.' : 'Disimpan sebagai draft.'
+			});
+			await goto('/daftar');
+		} catch (err) {
+			toast.error('Gagal menyimpan pengajuan', { description: getErrorMessage(err) });
+		} finally {
+			submitting = false;
+		}
 	}
 </script>
 
 <PageHead
 	title="Buat Pengajuan Pembelian"
-	description="Isi rincian barang dan pilih PIC yang akan meninjau pengajuan Anda."
+	description="Isi rincian barang dan anggaran, lalu simpan sebagai draft atau langsung ajukan."
 />
 
 <Card.Root class="max-w-4xl gap-0 p-5.5">
@@ -180,13 +186,13 @@
 
 		<div class="grid gap-3.5 sm:grid-cols-2">
 			<div class="space-y-1.5">
-				<Label for="pemohon">Nama pemohon <span class="text-destructive">*</span></Label>
-				<Input
-					id="pemohon"
-					bind:value={pemohon}
-					placeholder="Nama lengkap"
-					aria-invalid={Boolean(errors.pemohon)}
-				/>
+				<!-- The requester is taken from the signed-in account server-side. -->
+				<Label>Pemohon</Label>
+				<div
+					class="bg-muted/40 text-muted-foreground flex h-9 items-center rounded-md border px-3 text-[13.5px]"
+				>
+					{auth.user?.name ?? '—'}
+				</div>
 			</div>
 			<div class="space-y-1.5">
 				<Label for="departemen">Departemen <span class="text-destructive">*</span></Label>
@@ -223,18 +229,7 @@
 		</div>
 	</div>
 
-	{@render section(2, 'PIC Tujuan Persetujuan')}
-	<div class="mb-5.5 space-y-2">
-		<Label>Kirim pengajuan ini ke <span class="text-destructive">*</span></Label>
-		<div class={cn(errors.picId && 'ring-destructive/40 rounded-xl ring-1')}>
-			<PicPicker options={pics} bind:value={picId} />
-		</div>
-		<p class="text-muted-foreground text-[11.5px]">
-			PIC yang dipilih akan menerima notifikasi WhatsApp untuk meninjau pengajuan ini.
-		</p>
-	</div>
-
-	{@render section(3, 'Klasifikasi Anggaran')}
+	{@render section(2, 'Klasifikasi Anggaran')}
 	<div class="mb-5.5 space-y-4">
 		<div class="space-y-2">
 			<Label>Jenis anggaran</Label>
@@ -265,12 +260,12 @@
 		</div>
 	</div>
 
-	{@render section(4, 'Rincian Barang')}
+	{@render section(3, 'Rincian Barang')}
 	<div class={cn('mb-5.5', errors.items && 'ring-destructive/40 rounded-lg ring-1')}>
 		<ItemsTable bind:items />
 	</div>
 
-	{@render section(5, 'Justifikasi')}
+	{@render section(4, 'Justifikasi')}
 	<div class="mb-5.5 space-y-1.5">
 		<Label for="justifikasi">Alasan / kebutuhan</Label>
 		<Textarea
@@ -281,7 +276,7 @@
 		/>
 	</div>
 
-	{@render section(6, 'Lampiran Pendukung')}
+	{@render section(5, 'Lampiran Pendukung')}
 	<div class="mb-5.5">
 		<AttachmentPicker bind:lampiran />
 	</div>
@@ -292,7 +287,7 @@
 		</Button>
 		<Button disabled={submitting} onclick={() => submit(false)}>
 			<Send class="size-4" />
-			Ajukan ke PIC
+			Ajukan
 		</Button>
 	</div>
 </Card.Root>

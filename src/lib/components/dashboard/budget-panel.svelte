@@ -3,26 +3,25 @@
 	import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
 
 	import * as Card from '$lib/components/ui/card';
-	import { totalOf } from '$lib/domain';
 	import { rupiah, rupiahShort } from '$lib/format';
-	import type { PurchaseRequest } from '$lib/types';
+	import type { DashboardBucket } from '$lib/types';
 
-	let { active, all }: { active: PurchaseRequest[]; all: PurchaseRequest[] } = $props();
+	// The API aggregates these now, so this component only lays them out.
+	let {
+		capex,
+		opex,
+		internal,
+		penjualan
+	}: {
+		capex: DashboardBucket;
+		opex: DashboardBucket;
+		internal: DashboardBucket;
+		penjualan: DashboardBucket;
+	} = $props();
 
-	const sum = (list: PurchaseRequest[]) => list.reduce((s, r) => s + totalOf(r), 0);
-
-	const capex = $derived(active.filter((r) => r.jenisAnggaran === 'capex'));
-	const opex = $derived(active.filter((r) => r.jenisAnggaran === 'opex'));
-	const capexVal = $derived(sum(capex));
-	const opexVal = $derived(sum(opex));
-	const total = $derived(capexVal + opexVal);
+	const total = $derived(capex.value + opex.value);
 	// An even split reads better than a collapsed bar when nothing is in flight.
-	const capexPct = $derived(total ? (capexVal / total) * 100 : 50);
-
-	const internal = $derived(all.filter((r) => r.peruntukan === 'internal'));
-	const penjualan = $derived(all.filter((r) => r.peruntukan === 'penjualan'));
-	const internalVal = $derived(sum(active.filter((r) => r.peruntukan === 'internal')));
-	const penjualanVal = $derived(sum(active.filter((r) => r.peruntukan === 'penjualan')));
+	const capexPct = $derived(total ? (capex.value / total) * 100 : 50);
 </script>
 
 <Card.Root class="gap-0 p-[18px]">
@@ -41,16 +40,16 @@
 			<span class="bg-capex mt-1 size-2.5 shrink-0 rounded-sm"></span>
 			<div>
 				<div class="text-muted-foreground text-xs font-medium">CapEx · Belanja Modal</div>
-				<div class="tabular font-mono text-[15px] font-semibold">{rupiah(capexVal)}</div>
-				<div class="text-muted-foreground text-[11px]">{capex.length} pengajuan</div>
+				<div class="tabular font-mono text-[15px] font-semibold">{rupiah(capex.value)}</div>
+				<div class="text-muted-foreground text-[11px]">{capex.count} pengajuan</div>
 			</div>
 		</div>
 		<div class="flex items-start gap-2.5">
 			<span class="bg-opex mt-1 size-2.5 shrink-0 rounded-sm"></span>
 			<div>
 				<div class="text-muted-foreground text-xs font-medium">OpEx · Belanja Operasional</div>
-				<div class="tabular font-mono text-[15px] font-semibold">{rupiah(opexVal)}</div>
-				<div class="text-muted-foreground text-[11px]">{opex.length} pengajuan</div>
+				<div class="tabular font-mono text-[15px] font-semibold">{rupiah(opex.value)}</div>
+				<div class="text-muted-foreground text-[11px]">{opex.count} pengajuan</div>
 			</div>
 		</div>
 	</div>
@@ -61,9 +60,9 @@
 				<Building2 class="size-3.5" />
 				Kebutuhan Internal Kantor
 			</div>
-			<div class="font-display mt-1.5 text-xl font-semibold">{internal.length}</div>
+			<div class="font-display mt-1.5 text-xl font-semibold">{internal.count}</div>
 			<div class="text-muted-foreground tabular mt-0.5 font-mono text-[11.5px]">
-				{rupiahShort(internalVal)} berjalan
+				{rupiahShort(internal.value)} berjalan
 			</div>
 		</div>
 		<div class="flex-1 rounded-[10px] border p-3.5">
@@ -71,9 +70,9 @@
 				<ShoppingCart class="size-3.5" />
 				Kebutuhan Penjualan
 			</div>
-			<div class="font-display mt-1.5 text-xl font-semibold">{penjualan.length}</div>
+			<div class="font-display mt-1.5 text-xl font-semibold">{penjualan.count}</div>
 			<div class="text-muted-foreground tabular mt-0.5 font-mono text-[11.5px]">
-				{rupiahShort(penjualanVal)} berjalan
+				{rupiahShort(penjualan.value)} berjalan
 			</div>
 		</div>
 	</div>

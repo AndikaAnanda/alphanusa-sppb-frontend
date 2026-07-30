@@ -17,9 +17,9 @@ const itemSchema = z.object({
 export const pengajuanSchema = z
 	.object({
 		judul: z.string().trim().min(1, 'Judul pengajuan wajib diisi.'),
-		pemohon: z.string().trim().min(1, 'Nama pemohon wajib diisi.'),
 		departemen: z.string().trim().min(1, 'Departemen wajib diisi.'),
-		picId: z.string().min(1, 'Pilih PIC tujuan pengajuan.'),
+		// The nominated admins (`pic`) are optional and unvalidated, so they are
+		// kept out of this schema and read straight from the form state.
 		jenisAnggaran: z.enum(['capex', 'opex']),
 		peruntukan: z.enum(['internal', 'penjualan']),
 		namaProyek: z.string().trim().default(''),
@@ -50,17 +50,54 @@ export const pengajuanSchema = z
 export type PengajuanInput = z.input<typeof pengajuanSchema>;
 
 /**
- * Validates the sign-in form. The password is only checked for shape — there is
- * no backend to verify it against yet, so nothing here authenticates anyone.
+ * Shape check for the sign-in form. Credentials are verified by the API — this
+ * only saves a round trip on input the backend would reject anyway.
  */
 export const loginSchema = z.object({
-	nama: z.string().trim().min(2, 'Nama minimal 2 karakter.'),
 	email: z.email('Format email tidak valid.'),
-	password: z.string().min(6, 'Password minimal 6 karakter.'),
-	role: z.enum(['pemohon', 'pic'])
+	password: z.string().min(6, 'Password minimal 6 karakter.')
 });
 
 export type LoginInput = z.input<typeof loginSchema>;
+
+/** Matches the body `POST /auth/register` expects. */
+export const registerSchema = z.object({
+	name: z.string().trim().min(2, 'Nama minimal 2 karakter.'),
+	email: z.email('Format email tidak valid.'),
+	password: z.string().min(6, 'Password minimal 6 karakter.'),
+	department: z.string().trim().min(1, 'Departemen wajib diisi.'),
+	role: z.enum(['admin', 'pemohon'])
+});
+
+export type RegisterInput = z.input<typeof registerSchema>;
+
+/**
+ * The admin's create/edit user form. Password is required when creating but
+ * optional when editing (blank keeps the existing one), so the rule lives in
+ * `superRefine` where it can see the `isEdit` flag.
+ */
+export const userFormSchema = z
+	.object({
+		name: z.string().trim().min(2, 'Nama minimal 2 karakter.'),
+		email: z.email('Format email tidak valid.'),
+		department: z.string().trim().min(1, 'Departemen wajib diisi.'),
+		role: z.enum(['admin', 'pemohon']),
+		password: z.string(),
+		isEdit: z.boolean()
+	})
+	.superRefine((data, ctx) => {
+		if (data.password && data.password.length < 6) {
+			ctx.addIssue({
+				code: 'custom',
+				path: ['password'],
+				message: 'Password minimal 6 karakter.'
+			});
+		} else if (!data.isEdit && !data.password) {
+			ctx.addIssue({ code: 'custom', path: ['password'], message: 'Password wajib diisi.' });
+		}
+	});
+
+export type UserFormInput = z.input<typeof userFormSchema>;
 
 /** Flattens zod issues into `{ field: message }` for inline display. */
 export function fieldErrors(error: z.ZodError): Record<string, string> {

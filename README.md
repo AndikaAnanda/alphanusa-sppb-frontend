@@ -68,7 +68,7 @@ draft ──► diajukan ──► disetujui ──► diproses ──► diteri
 Transisi `diajukan → disetujui | ditolak`, `disetujui → diproses`, dan `diproses → diterima` hanya
 tersedia untuk peran **Logistik**. Peran **Pemohon** dapat mengirim draft dan mengajukan ulang
 pengajuan yang ditolak. Setiap transisi menambah entri pada riwayat yang ditampilkan sebagai
-timeline di panel detail.
+timeline.
 
 ## Klasifikasi
 

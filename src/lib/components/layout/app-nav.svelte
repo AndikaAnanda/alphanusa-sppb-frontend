@@ -3,22 +3,25 @@
 	import PlusCircle from '@lucide/svelte/icons/circle-plus';
 	import ClipboardList from '@lucide/svelte/icons/clipboard-list';
 	import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
+	import Users from '@lucide/svelte/icons/users';
 
 	import { auth } from '$lib/state/auth.svelte';
 	import { requests } from '$lib/state/requests.svelte';
 	import { cn } from '$lib/utils';
 
-	const tabs = [
+	// Derived, not const: the user-management tab is admin-only.
+	const tabs = $derived([
 		{ href: '/', label: 'Dashboard', icon: LayoutDashboard },
 		{ href: '/buat', label: 'Buat Pengajuan', icon: PlusCircle },
-		{ href: '/daftar', label: 'Daftar Pengajuan', icon: ClipboardList }
-	];
+		{ href: '/daftar', label: 'Daftar Pengajuan', icon: ClipboardList },
+		...(auth.isAdmin ? [{ href: '/pengguna', label: 'Pengguna', icon: Users }] : [])
+	]);
 
 	const isCurrent = (href: string) =>
 		href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
 
-	/** Logistik is the one who acts on the queue, so only they see the count. */
-	const pendingBadge = $derived(auth.isLogistik ? requests.pending.length : 0);
+	/** The admin is the one who acts on the queue, so only they see the count. */
+	const pendingBadge = $derived(auth.isAdmin ? requests.pendingCount : 0);
 </script>
 
 <nav class="bg-card sticky top-15 z-20 border-b">
