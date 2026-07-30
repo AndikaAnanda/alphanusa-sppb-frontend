@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Search from '@lucide/svelte/icons/search';
 	import X from '@lucide/svelte/icons/x';
+	import { untrack } from 'svelte';
 
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
@@ -43,6 +44,15 @@
 		q = '';
 		requests.resetFilters();
 	}
+
+	// Adopt filter resets that bypass this component — e.g. the empty-state
+	// "Reset filter" button on /daftar calls the store directly. Depends only on
+	// the store value (local `q` is untracked) so it never fires mid-typing and
+	// clobbers an in-progress query before its debounce settles.
+	$effect(() => {
+		const storeQ = requests.filters.q;
+		if (timer === null && untrack(() => q) !== storeQ) q = storeQ;
+	});
 </script>
 
 <div class="mb-4 flex flex-wrap items-center gap-2.5">
