@@ -60,6 +60,9 @@ class RequestStore {
 		return this.detail;
 	}
 
+	/** Bumped on every fetchList so a slow older response can't overwrite a newer one. */
+	#listReq = 0;
+
 	#listParams(): ListParams {
 		const { q, status, anggaran } = this.filters;
 		return {
@@ -72,22 +75,27 @@ class RequestStore {
 	}
 
 	async fetchList() {
+		const reqId = ++this.#listReq;
 		this.loading = true;
 		this.error = null;
 		try {
 			let { data, meta } = await listRequests(this.#listParams());
+			if (reqId !== this.#listReq) return; // a newer fetch started; drop this one
 			// A delete can drop the total below the page we're on; clamp to the last
 			// real page and refetch instead of stranding the user on an empty page.
 			if (meta.pages >= 1 && this.page > meta.pages) {
 				this.page = meta.pages;
 				({ data, meta } = await listRequests(this.#listParams()));
+				if (reqId !== this.#listReq) return;
 			}
 			this.list = data;
 			this.meta = meta;
 		} catch (err) {
+			if (reqId !== this.#listReq) return; // stale error; the newer fetch owns the state
 			this.error = getErrorMessage(err, 'Gagal memuat daftar pengajuan.');
 		} finally {
-			this.loading = false;
+			// Only the latest fetch clears the flag, so it stays true until fresh data lands.
+			if (reqId === this.#listReq) this.loading = false;
 		}
 	}
 
