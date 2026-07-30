@@ -7,15 +7,10 @@ import {
 	processRequest,
 	receiveRequest,
 	rejectRequest,
-	submitRequest
+	submitRequest,
+	type ListParams
 } from '$lib/api/requests';
-import type {
-	AnggaranKey,
-	PurchaseRequest,
-	RequestFilters,
-	RequestListMeta,
-	StatusKey
-} from '$lib/types';
+import type { PurchaseRequest, RequestFilters, RequestListMeta, StatusKey } from '$lib/types';
 
 const emptyFilters = (): RequestFilters => ({
 	q: '',
@@ -65,18 +60,28 @@ class RequestStore {
 		return this.detail;
 	}
 
+	#listParams(): ListParams {
+		const { q, status, anggaran } = this.filters;
+		return {
+			page: this.page,
+			limit: this.limit,
+			search: q || undefined,
+			status: status === 'all' ? undefined : status,
+			jenis_anggaran: anggaran === 'all' ? undefined : anggaran
+		};
+	}
+
 	async fetchList() {
 		this.loading = true;
 		this.error = null;
 		try {
-			const { q, status, anggaran } = this.filters;
-			const { data, meta } = await listRequests({
-				page: this.page,
-				limit: this.limit,
-				search: q || undefined,
-				status: status === 'all' ? undefined : status,
-				jenis_anggaran: anggaran === 'all' ? undefined : anggaran
-			});
+			let { data, meta } = await listRequests(this.#listParams());
+			// A delete can drop the total below the page we're on; clamp to the last
+			// real page and refetch instead of stranding the user on an empty page.
+			if (meta.pages >= 1 && this.page > meta.pages) {
+				this.page = meta.pages;
+				({ data, meta } = await listRequests(this.#listParams()));
+			}
 			this.list = data;
 			this.meta = meta;
 		} catch (err) {
