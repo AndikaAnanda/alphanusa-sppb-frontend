@@ -1,34 +1,23 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import PlusCircle from '@lucide/svelte/icons/circle-plus';
-	import ClipboardList from '@lucide/svelte/icons/clipboard-list';
-	import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
-	import Users from '@lucide/svelte/icons/users';
 
 	import { auth } from '$lib/state/auth.svelte';
 	import { requests } from '$lib/state/requests.svelte';
 	import { cn } from '$lib/utils';
+	import { isCurrentPath, navTabs } from './nav';
 
-	// Derived, not const: the user-management tab is admin-only.
-	const tabs = $derived([
-		{ href: '/', label: 'Dashboard', icon: LayoutDashboard },
-		{ href: '/buat', label: 'Buat Pengajuan', icon: PlusCircle },
-		{ href: '/daftar', label: 'Daftar Pengajuan', icon: ClipboardList },
-		...(auth.isAdmin ? [{ href: '/pengguna', label: 'Pengguna', icon: Users }] : [])
-	]);
-
-	const isCurrent = (href: string) =>
-		href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
+	const tabs = $derived(navTabs(auth.isAdmin));
 
 	/** The admin is the one who acts on the queue, so only they see the count. */
 	const pendingBadge = $derived(auth.isAdmin ? requests.pendingCount : 0);
 </script>
 
-<nav class="bg-card sticky top-15 z-20 border-b">
-	<div class="mx-auto -mb-px flex max-w-6xl gap-1 overflow-x-auto px-5">
+<!-- Desktop tab bar. Phones get the hamburger drawer in the topbar instead. -->
+<nav class="bg-card sticky top-15 z-20 hidden border-b md:block">
+	<div class="mx-auto -mb-px flex max-w-6xl gap-1 px-5">
 		{#each tabs as tab (tab.href)}
 			{@const Icon = tab.icon}
-			{@const current = isCurrent(tab.href)}
+			{@const current = isCurrentPath(page.url.pathname, tab.href)}
 			<a
 				href={tab.href}
 				aria-current={current ? 'page' : undefined}

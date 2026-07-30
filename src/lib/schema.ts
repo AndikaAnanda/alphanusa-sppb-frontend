@@ -60,13 +60,15 @@ export const loginSchema = z.object({
 
 export type LoginInput = z.input<typeof loginSchema>;
 
-/** Matches the body `POST /auth/register` expects. */
+/**
+ * Public sign-up fields. `role` is not here — the form always registers a
+ * `pemohon`; admins are created from the user-management page instead.
+ */
 export const registerSchema = z.object({
 	name: z.string().trim().min(2, 'Nama minimal 2 karakter.'),
 	email: z.email('Format email tidak valid.'),
 	password: z.string().min(6, 'Password minimal 6 karakter.'),
-	department: z.string().trim().min(1, 'Departemen wajib diisi.'),
-	role: z.enum(['admin', 'pemohon'])
+	department: z.string().trim().min(1, 'Departemen wajib diisi.')
 });
 
 export type RegisterInput = z.input<typeof registerSchema>;

@@ -8,6 +8,7 @@
 	import User from '@lucide/svelte/icons/user';
 	import { toggleMode } from 'mode-watcher';
 
+	import AppMobileMenu from '$lib/components/layout/app-mobile-menu.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { auth } from '$lib/state/auth.svelte';
 
@@ -21,7 +22,9 @@
 </script>
 
 <header class="bg-navy text-navy-foreground sticky top-0 z-30">
-	<div class="mx-auto flex h-15 max-w-6xl items-center gap-4 px-5">
+	<div class="mx-auto flex h-15 max-w-6xl items-center gap-3 px-5">
+		<AppMobileMenu />
+
 		<a href="/" class="flex items-center gap-3">
 			<span
 				class="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-sky-500/80 to-blue-900 ring-1 ring-white/15 ring-inset"
@@ -30,8 +33,9 @@
 			</span>
 			<span class="font-display text-[17px] leading-none font-bold tracking-wide">
 				SIPBB
+				<!-- The tagline is dead weight on a phone — drop it below sm. -->
 				<small
-					class="text-navy-muted mt-1 block font-sans text-[10.5px] font-normal tracking-wider"
+					class="text-navy-muted mt-1 hidden font-sans text-[10.5px] font-normal tracking-wider sm:block"
 				>
 					Sistem Pengajuan Pembelian Barang
 				</small>
@@ -40,8 +44,9 @@
 
 		<div class="ml-auto flex items-center gap-2">
 			{#if auth.user}
+				<!-- Name chip is hidden on phones; the drawer already shows who's in. -->
 				<div
-					class="flex items-center gap-2.5 rounded-[10px] border border-white/10 bg-white/8 py-1.5 pr-3.5 pl-2.5"
+					class="hidden items-center gap-2.5 rounded-[10px] border border-white/10 bg-white/8 py-1.5 pr-3.5 pl-2.5 sm:flex"
 				>
 					<span class="grid size-7 shrink-0 place-items-center rounded-md bg-white/10">
 						<RoleIcon class="size-3.5" />

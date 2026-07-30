@@ -7,15 +7,10 @@ import {
 	processRequest,
 	receiveRequest,
 	rejectRequest,
-	submitRequest
+	submitRequest,
+	type ListParams
 } from '$lib/api/requests';
-import type {
-	AnggaranKey,
-	PurchaseRequest,
-	RequestFilters,
-	RequestListMeta,
-	StatusKey
-} from '$lib/types';
+import type { PurchaseRequest, RequestFilters, RequestListMeta, StatusKey } from '$lib/types';
 
 const emptyFilters = (): RequestFilters => ({
 	q: '',
@@ -65,24 +60,42 @@ class RequestStore {
 		return this.detail;
 	}
 
+	/** Bumped on every fetchList so a slow older response can't overwrite a newer one. */
+	#listReq = 0;
+
+	#listParams(): ListParams {
+		const { q, status, anggaran } = this.filters;
+		return {
+			page: this.page,
+			limit: this.limit,
+			search: q || undefined,
+			status: status === 'all' ? undefined : status,
+			jenis_anggaran: anggaran === 'all' ? undefined : anggaran
+		};
+	}
+
 	async fetchList() {
+		const reqId = ++this.#listReq;
 		this.loading = true;
 		this.error = null;
 		try {
-			const { q, status, anggaran } = this.filters;
-			const { data, meta } = await listRequests({
-				page: this.page,
-				limit: this.limit,
-				search: q || undefined,
-				status: status === 'all' ? undefined : status,
-				jenis_anggaran: anggaran === 'all' ? undefined : anggaran
-			});
+			let { data, meta } = await listRequests(this.#listParams());
+			if (reqId !== this.#listReq) return; // a newer fetch started; drop this one
+			// A delete can drop the total below the page we're on; clamp to the last
+			// real page and refetch instead of stranding the user on an empty page.
+			if (meta.pages >= 1 && this.page > meta.pages) {
+				this.page = meta.pages;
+				({ data, meta } = await listRequests(this.#listParams()));
+				if (reqId !== this.#listReq) return;
+			}
 			this.list = data;
 			this.meta = meta;
 		} catch (err) {
+			if (reqId !== this.#listReq) return; // stale error; the newer fetch owns the state
 			this.error = getErrorMessage(err, 'Gagal memuat daftar pengajuan.');
 		} finally {
-			this.loading = false;
+			// Only the latest fetch clears the flag, so it stays true until fresh data lands.
+			if (reqId === this.#listReq) this.loading = false;
 		}
 	}
 
