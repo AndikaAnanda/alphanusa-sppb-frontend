@@ -230,7 +230,7 @@
 					aria-invalid={Boolean(errors.email)}
 				/>
 			</div>
-			<div class="grid grid-cols-2 gap-3.5">
+			<div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
 				<div class="space-y-1.5">
 					<Label for="u-dept">Departemen</Label>
 					<Input

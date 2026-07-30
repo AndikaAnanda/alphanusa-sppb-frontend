@@ -46,7 +46,7 @@
 </script>
 
 <div class="mb-4 flex flex-wrap items-center gap-2.5">
-	<div class="relative min-w-[200px] flex-1">
+	<div class="relative w-full min-w-[200px] sm:w-auto sm:flex-1">
 		<Search class="text-muted-foreground pointer-events-none absolute top-2.5 left-3 size-4" />
 		<Input
 			value={q}
@@ -64,7 +64,7 @@
 			(v) => requests.applyFilters({ status: v as StatusKey | 'all' })
 		}
 	>
-		<Select.Trigger class="bg-card h-9.5 w-[190px]" aria-label="Filter status">
+		<Select.Trigger class="bg-card h-9.5 w-full sm:w-[190px]" aria-label="Filter status">
 			{labelOf(statusOptions, requests.filters.status)}
 		</Select.Trigger>
 		<Select.Content>
@@ -81,7 +81,7 @@
 			(v) => requests.applyFilters({ anggaran: v as AnggaranKey | 'all' })
 		}
 	>
-		<Select.Trigger class="bg-card h-9.5 w-[165px]" aria-label="Filter anggaran">
+		<Select.Trigger class="bg-card h-9.5 w-full sm:w-[165px]" aria-label="Filter anggaran">
 			{labelOf(anggaranOptions, requests.filters.anggaran)}
 		</Select.Trigger>
 		<Select.Content>
