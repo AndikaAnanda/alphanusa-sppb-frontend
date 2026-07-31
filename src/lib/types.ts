@@ -92,6 +92,8 @@ export interface PurchaseRequest {
 	kode: string;
 	judul: string;
 	pemohon: string;
+	/** Owner of the request — decides who may edit or discard its draft. */
+	pemohonId: number;
 	departemen: string;
 	jenisAnggaran: AnggaranKey;
 	peruntukan: PeruntukanKey;
