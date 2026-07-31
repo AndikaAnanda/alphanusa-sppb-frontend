@@ -26,6 +26,7 @@ interface ApiRequestRow {
 	kode: string;
 	judul: string;
 	status: StatusKey;
+	pemohon_id?: number;
 	departemen?: string;
 	jenis_anggaran?: AnggaranKey;
 	peruntukan?: PeruntukanKey;
@@ -84,6 +85,7 @@ function toPurchaseRequest(row: ApiRequestRow): PurchaseRequest {
 		kode: row.kode,
 		judul: row.judul,
 		pemohon: pemohonNameOf(row),
+		pemohonId: row.pemohon_id ?? 0,
 		departemen: row.departemen ?? '',
 		// `||`, not `??`: the API sends an empty string, not null, for a missing
 		// enum, and an unknown key would make the chip components throw.
@@ -216,6 +218,14 @@ export async function createRequest(
 	return data.data;
 }
 
+/**
+ * Replaces the editable fields of a draft. Items are swapped for the ones sent;
+ * status and attachments are left alone (verified against the API).
+ */
+export async function updateRequest(id: string, payload: CreatePayload): Promise<void> {
+	await api.put(`/requests/${id}`, payload);
+}
+
 export interface UploadedAttachment {
 	id: number;
 	request_id: number;
@@ -242,4 +252,9 @@ export async function uploadAttachment(
 	form.append('request_id', String(requestId));
 	const { data } = await api.post<{ data: UploadedAttachment }>('/upload', form);
 	return data.data;
+}
+
+/** Removes one uploaded file. Keyed by attachment id, not request id. */
+export async function deleteAttachment(id: string): Promise<void> {
+	await api.delete(`/upload/${id}`);
 }

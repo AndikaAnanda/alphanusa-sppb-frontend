@@ -37,7 +37,7 @@
 				<small
 					class="text-navy-muted mt-1 hidden font-sans text-[10.5px] font-normal tracking-wider sm:block"
 				>
-					Sistem Pengajuan Pembelian Barang
+					Sistem Pengajuan Pembelian Barang, Jasa, dan Akomodasi
 				</small>
 			</span>
 		</a>

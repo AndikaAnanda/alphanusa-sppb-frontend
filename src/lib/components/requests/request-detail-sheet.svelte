@@ -1,6 +1,8 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import Briefcase from '@lucide/svelte/icons/briefcase';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+	import Pencil from '@lucide/svelte/icons/pencil';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import Send from '@lucide/svelte/icons/send';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -30,11 +32,14 @@
 	const anggaran = $derived(req ? ANGGARAN[req.jenisAnggaran] : null);
 	const peruntukan = $derived(req ? PERUNTUKAN[req.peruntukan] : null);
 
-	/** Only the admin decides; the requester can resubmit or discard their own. */
+	/** Only the admin decides; the owner manages their own draft or rejection. */
 	const actions = $derived(auth.isAdmin && req ? transitionsFor(req.status) : []);
-	const canResubmit = $derived(!auth.isAdmin && req?.status === 'ditolak');
-	const canDiscardDraft = $derived(!auth.isAdmin && req?.status === 'draft');
-	const hasFooter = $derived(actions.length > 0 || canResubmit || canDiscardDraft);
+	// Ownership, not role: an admin files requests too, and those drafts are
+	// theirs to edit — while someone else's draft is not, whatever the role.
+	const isOwner = $derived(Boolean(req && auth.user && req.pemohonId === auth.user.id));
+	const canResubmit = $derived(isOwner && req?.status === 'ditolak');
+	const canEditDraft = $derived(isOwner && req?.status === 'draft');
+	const hasFooter = $derived(actions.length > 0 || canResubmit || canEditDraft);
 
 	let note = $state('');
 	let acting = $state(false);
@@ -66,6 +71,15 @@
 		} finally {
 			acting = false;
 		}
+	}
+
+	function editDraft() {
+		if (!req) return;
+		const id = req.id;
+		// Close first: the sheet is mounted globally, so it would otherwise stay
+		// open on top of the edit form.
+		requests.closeDetail();
+		void goto(`/buat?edit=${id}`);
 	}
 
 	function onOpenChange(open: boolean) {
@@ -256,10 +270,14 @@
 							</Button>
 						{/each}
 
-						{#if canDiscardDraft}
+						{#if canEditDraft}
 							<Button disabled={acting} onclick={() => apply('diajukan')}>
 								<Send class="size-4" />
 								Ajukan ke Admin
+							</Button>
+							<Button variant="outline" disabled={acting} onclick={editDraft}>
+								<Pencil class="size-4" />
+								Ubah Draft
 							</Button>
 							<Button
 								variant="outline"
