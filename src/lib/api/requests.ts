@@ -254,6 +254,16 @@ export async function uploadAttachment(
 	return data.data;
 }
 
+/**
+ * Pulls the stored bytes back down. The `/download` variant is the one that
+ * sets Content-Disposition; the caller still needs the original name, since a
+ * blob URL carries none of its own.
+ */
+export async function fetchAttachmentBlob(id: string): Promise<Blob> {
+	const { data } = await api.get<Blob>(`/upload/${id}/download`, { responseType: 'blob' });
+	return data;
+}
+
 /** Removes one uploaded file. Keyed by attachment id, not request id. */
 export async function deleteAttachment(id: string): Promise<void> {
 	await api.delete(`/upload/${id}`);

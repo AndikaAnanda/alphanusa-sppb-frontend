@@ -55,9 +55,10 @@ export const readAsDataURL = (file: File): Promise<string> =>
 		fr.readAsDataURL(file);
 	});
 
-export function downloadDataUrl(dataUrl: string, nama: string) {
+/** Works for any href the browser can save — a data URL or an object URL. */
+export function triggerDownload(href: string, nama: string) {
 	const a = document.createElement('a');
-	a.href = dataUrl;
+	a.href = href;
 	a.download = nama || 'lampiran';
 	document.body.appendChild(a);
 	a.click();
