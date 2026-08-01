@@ -57,7 +57,7 @@ Gabungkan ke dalam `onMount` yang sudah ada di file itu (yang menjalankan
 
 ## 2. Polling + deteksi pengajuan baru
 
-**[src/routes/(app)/+layout.svelte](src/routes/(app)/+layout.svelte)**:
+**[src/routes/(app)/+layout.svelte](<src/routes/(app)/+layout.svelte>)**:
 ganti effect one-shot yang sekarang (`queueRequested` → panggil
 `requests.fetchQueue()` sekali) dengan polling berkala yang sekaligus
 menangani fetch awal — jadi latch `queueRequested` lama dihapus, digantikan
@@ -95,7 +95,9 @@ $effect(() => {
 			playChime();
 			const first = fresh[0];
 			toast(
-				fresh.length === 1 ? `Pengajuan baru: ${first.kode}` : `${fresh.length} pengajuan baru masuk`,
+				fresh.length === 1
+					? `Pengajuan baru: ${first.kode}`
+					: `${fresh.length} pengajuan baru masuk`,
 				{
 					description: first.judul,
 					action: { label: 'Lihat', onClick: () => requests.openDetail(first.id) }
@@ -131,6 +133,7 @@ $effect(() => {
 ```
 
 Catatan implementasi:
+
 - `requests.fetchQueue()` sudah ada dan dipakai bersama oleh badge nav +
   panel antrean dashboard — dipakai ulang di sini, tidak ada endpoint/fetch
   baru. Efek sampingnya malah bagus: badge dan panel antrean jadi ikut
@@ -145,7 +148,7 @@ Catatan implementasi:
   admin, ini masih jauh dari membebani.
 - `toast(...)` (bukan `toast.success`) dipakai karena ini notifikasi netral,
   bukan konfirmasi hasil aksi pengguna — pola actionable toast (`action:
-  {label, onClick}`) sudah dipakai sebelumnya di codebase ini.
+{label, onClick}`) sudah dipakai sebelumnya di codebase ini.
 - Import `toast` dari `svelte-sonner` perlu ditambah di file ini kalau belum
   ada.
 

@@ -43,6 +43,7 @@
 		"@fontsource-variable/jetbrains-mono": "^5.3.0",
 		"@fontsource-variable/space-grotesk": "^5.3.0",
 		"axios": "^1.18.1",
+		"xlsx": "^0.18.5",
 		"zod": "^4.4.3"
 	}
 }
