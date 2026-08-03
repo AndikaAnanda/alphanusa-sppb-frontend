@@ -14,8 +14,9 @@ export interface AuthUser {
 	name: string;
 	email: string;
 	role: Role;
-	/** Only `GET /auth/me` returns this — the login response leaves it out. */
+	/** These two only come back from `GET /auth/me`; the login response omits them. */
 	department?: string;
+	whatsapp?: string;
 }
 
 /** Body of `POST /auth/register`. */
@@ -24,6 +25,7 @@ export interface RegisterPayload {
 	email: string;
 	password: string;
 	department: string;
+	whatsapp: string;
 	role: Role;
 }
 
@@ -54,6 +56,7 @@ export interface AppUser {
 	name: string;
 	email: string;
 	department: string;
+	whatsapp: string;
 	role: Role;
 }
 

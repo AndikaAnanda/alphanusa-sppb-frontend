@@ -38,6 +38,7 @@
 	let name = $state('');
 	let email = $state('');
 	let department = $state('');
+	let whatsapp = $state('');
 	let role = $state<Role>('pemohon');
 	let password = $state('');
 
@@ -49,6 +50,7 @@
 		name = '';
 		email = '';
 		department = '';
+		whatsapp = '';
 		role = 'pemohon';
 		password = '';
 		errors = {};
@@ -60,6 +62,9 @@
 		name = u.name;
 		email = u.email;
 		department = u.department;
+		// Accounts created before the column existed come back without a number;
+		// the form treats that as blank and asks for one.
+		whatsapp = u.whatsapp ?? '';
 		role = u.role;
 		password = '';
 		errors = {};
@@ -72,6 +77,7 @@
 			name,
 			email,
 			department,
+			whatsapp,
 			role,
 			password,
 			isEdit: editing !== null
@@ -84,7 +90,7 @@
 
 		errors = {};
 		saving = true;
-		const payload: UserPayload = { name, email, department, role, password };
+		const payload: UserPayload = { name, email, department, whatsapp, role, password };
 		try {
 			const message = editing
 				? await users.update(editing.id, payload)
@@ -154,6 +160,7 @@
 					<Table.Row>
 						<Table.Head>Nama</Table.Head>
 						<Table.Head>Email</Table.Head>
+						<Table.Head>WhatsApp</Table.Head>
 						<Table.Head>Departemen</Table.Head>
 						<Table.Head>Role</Table.Head>
 						<Table.Head class="text-right">Aksi</Table.Head>
@@ -164,6 +171,13 @@
 						<Table.Row>
 							<Table.Cell class="font-semibold">{u.name}</Table.Cell>
 							<Table.Cell class="text-muted-foreground">{u.email}</Table.Cell>
+							<Table.Cell class="tabular font-mono text-[12.5px]">
+								{#if u.whatsapp}
+									{u.whatsapp}
+								{:else}
+									<span class="text-muted-foreground">—</span>
+								{/if}
+							</Table.Cell>
 							<Table.Cell>{u.department}</Table.Cell>
 							<Table.Cell>
 								<span
@@ -255,6 +269,18 @@
 							</Select.Content>
 						</Select.Root>
 					</div>
+				</div>
+				<div class="space-y-1.5">
+					<Label for="u-wa">Nomor WhatsApp</Label>
+					<Input
+						id="u-wa"
+						type="tel"
+						bind:value={whatsapp}
+						disabled={saving}
+						placeholder="mis. 081234567890"
+						autocomplete="tel"
+						aria-invalid={Boolean(errors.whatsapp)}
+					/>
 				</div>
 				<div class="space-y-1.5">
 					<Label for="u-pass">Password</Label>

@@ -12,12 +12,13 @@ export interface LoginResponse {
  * nothing here reads. Narrowing it keeps the copy we persist to the fields we
  * actually use.
  */
-const toUser = ({ id, name, email, role, department }: AuthUser): AuthUser => ({
+const toUser = ({ id, name, email, role, department, whatsapp }: AuthUser): AuthUser => ({
 	id,
 	name,
 	email,
 	role,
-	department
+	department,
+	whatsapp
 });
 
 export async function login(email: string, password: string): Promise<LoginResponse> {

@@ -14,9 +14,14 @@
 	// same figures and the nav is rendered on every page in this group. An
 	// effect rather than onMount: this layout mounts before the root has
 	// hydrated auth, so the role is not known yet at that point.
+	//
+	// Everyone signed in, not just admins: the API now scopes `status=diajukan`
+	// to the caller, so a requester gets their own pending submissions — which is
+	// what the queue panel has always had copy for. The nav badge stays
+	// admin-only on its own.
 	let queueRequested = false;
 	$effect(() => {
-		if (auth.isAdmin && !queueRequested) {
+		if (auth.isAuthenticated && !queueRequested) {
 			queueRequested = true;
 			void requests.fetchQueue();
 		}

@@ -61,6 +61,18 @@ export const loginSchema = z.object({
 export type LoginInput = z.input<typeof loginSchema>;
 
 /**
+ * Kept as typed — nothing normalises to 62xxx, because nothing links to wa.me
+ * yet. Loose on purpose: it rejects letters and stray punctuation without
+ * guessing at country conventions.
+ */
+const whatsappSchema = z
+	.string()
+	.trim()
+	.min(1, 'Nomor WhatsApp wajib diisi.')
+	.regex(/^[0-9+\-\s]+$/, 'Nomor WhatsApp hanya boleh angka, spasi, + dan -.')
+	.refine((v) => v.replace(/\D/g, '').length >= 9, 'Nomor WhatsApp minimal 9 digit.');
+
+/**
  * Public sign-up fields. `role` is not here — the form always registers a
  * `pemohon`; admins are created from the user-management page instead.
  */
@@ -68,7 +80,8 @@ export const registerSchema = z.object({
 	name: z.string().trim().min(2, 'Nama minimal 2 karakter.'),
 	email: z.email('Format email tidak valid.'),
 	password: z.string().min(6, 'Password minimal 6 karakter.'),
-	department: z.string().trim().min(1, 'Departemen wajib diisi.')
+	department: z.string().trim().min(1, 'Departemen wajib diisi.'),
+	whatsapp: whatsappSchema
 });
 
 export type RegisterInput = z.input<typeof registerSchema>;
@@ -83,6 +96,7 @@ export const userFormSchema = z
 		name: z.string().trim().min(2, 'Nama minimal 2 karakter.'),
 		email: z.email('Format email tidak valid.'),
 		department: z.string().trim().min(1, 'Departemen wajib diisi.'),
+		whatsapp: whatsappSchema,
 		role: z.enum(['admin', 'pemohon']),
 		password: z.string(),
 		isEdit: z.boolean()

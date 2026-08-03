@@ -1,15 +1,19 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import Briefcase from '@lucide/svelte/icons/briefcase';
+	import FileIcon from '@lucide/svelte/icons/file';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+	import Paperclip from '@lucide/svelte/icons/paperclip';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import Send from '@lucide/svelte/icons/send';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import X from '@lucide/svelte/icons/x';
 	import { toast } from 'svelte-sonner';
 
 	import { getErrorMessage } from '$lib/api/client';
+	import { uploadAttachment } from '$lib/api/requests';
 	import AnggaranChip from '$lib/components/chips/anggaran-chip.svelte';
 	import PrioritasChip from '$lib/components/chips/prioritas-chip.svelte';
 	import StatusChip from '$lib/components/chips/status-chip.svelte';
@@ -21,9 +25,10 @@
 	import { Textarea } from '$lib/components/ui/textarea';
 	import { ANGGARAN, PERUNTUKAN } from '$lib/config/workflow';
 	import { subtotalOf, totalOf, transitionsFor } from '$lib/domain';
-	import { fmtDate, rupiah } from '$lib/format';
+	import { fmtDate, fmtSize, rupiah } from '$lib/format';
 	import { auth } from '$lib/state/auth.svelte';
 	import { requests } from '$lib/state/requests.svelte';
+	import { MAX_FILE } from '$lib/storage';
 	import { users } from '$lib/state/users.svelte';
 	import type { StatusKey } from '$lib/types';
 	import { cn } from '$lib/utils';
@@ -40,16 +45,54 @@
 	const canResubmit = $derived(isOwner && req?.status === 'ditolak');
 	const canEditDraft = $derived(isOwner && req?.status === 'draft');
 	const hasFooter = $derived(actions.length > 0 || canResubmit || canEditDraft);
+	/** Closing the loop is where proof of delivery belongs — a receipt, a photo. */
+	const canAttachOnReceive = $derived(actions.some((a) => a.to === 'diterima'));
 
 	let note = $state('');
 	let acting = $state(false);
+	/** Picked but not sent yet; they go up as part of marking the request received. */
+	let receiptFiles = $state<File[]>([]);
+	let fileInput: HTMLInputElement | null = $state(null);
+
+	function pickFiles(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const picked = Array.from(input.files ?? []);
+		// Reset first so re-picking the same file still fires a change event.
+		input.value = '';
+		if (picked.length === 0) return;
+
+		const tooBig = picked.filter((f) => f.size > MAX_FILE);
+		if (tooBig.length > 0) {
+			toast.error(`${tooBig.length} berkas dilewati`, {
+				description: `Maksimal ${fmtSize(MAX_FILE)} per berkas: ${tooBig
+					.map((f) => f.name)
+					.join(', ')}`
+			});
+		}
+		receiptFiles = [...receiptFiles, ...picked.filter((f) => f.size <= MAX_FILE)];
+	}
 
 	async function apply(to: StatusKey) {
 		if (!req || acting) return;
 		const kode = req.kode;
+		const id = req.id;
 		acting = true;
 		try {
-			await requests.transition(req.id, to, auth.actorFor(req.pemohon), note.trim());
+			// Files go up before the status moves: one that outlives a failed
+			// transition can be reused on retry, and clearing the list on success
+			// keeps that retry from uploading the same file twice.
+			if (to === 'diterima' && receiptFiles.length > 0) {
+				try {
+					for (const file of receiptFiles) {
+						await uploadAttachment(Number(id), file, file.name);
+					}
+					receiptFiles = [];
+				} catch (err) {
+					toast.error('Gagal mengunggah lampiran', { description: getErrorMessage(err) });
+					return;
+				}
+			}
+			await requests.transition(id, to, auth.actorFor(req.pemohon), note.trim());
 			note = '';
 			toast.success(`${kode} diperbarui`, { description: `Status menjadi “${to}”.` });
 		} catch (err) {
@@ -73,7 +116,8 @@
 		}
 	}
 
-	function editDraft() {
+	/** Opens the create form in edit mode — used for drafts and rejections alike. */
+	function openEditor() {
 		if (!req) return;
 		const id = req.id;
 		// Close first: the sheet is mounted globally, so it would otherwise stay
@@ -86,6 +130,7 @@
 		if (!open) {
 			requests.closeDetail();
 			note = '';
+			receiptFiles = [];
 		}
 	}
 </script>
@@ -256,6 +301,41 @@
 							class="min-h-11 resize-y"
 						/>
 					{/if}
+
+					{#if canAttachOnReceive}
+						<input bind:this={fileInput} type="file" multiple hidden onchange={pickFiles} />
+						<div class="flex flex-col gap-2">
+							<Button
+								variant="outline"
+								size="sm"
+								class="self-start"
+								disabled={acting}
+								onclick={() => fileInput?.click()}
+							>
+								<Paperclip class="size-4" />
+								Lampirkan bukti terima
+							</Button>
+							{#each receiptFiles as file, i (`${file.name}:${i}`)}
+								<div class="bg-muted/40 flex items-center gap-2 rounded-lg border px-2.5 py-1.5">
+									<FileIcon class="size-3.5 shrink-0" />
+									<span class="min-w-0 flex-1 truncate text-[12.5px] font-medium">{file.name}</span>
+									<span class="text-muted-foreground tabular font-mono text-[11px]">
+										{fmtSize(file.size)}
+									</span>
+									<Button
+										variant="ghost"
+										size="icon"
+										class="hover:text-destructive size-7"
+										disabled={acting}
+										onclick={() => (receiptFiles = receiptFiles.filter((_, n) => n !== i))}
+									>
+										<X class="size-3.5" />
+										<span class="sr-only">Hapus {file.name}</span>
+									</Button>
+								</div>
+							{/each}
+						</div>
+					{/if}
 					<div class="flex flex-wrap gap-2.5">
 						{#each actions as action (action.to)}
 							{@const Icon = action.icon}
@@ -275,7 +355,7 @@
 								<Send class="size-4" />
 								Ajukan ke Admin
 							</Button>
-							<Button variant="outline" disabled={acting} onclick={editDraft}>
+							<Button variant="outline" disabled={acting} onclick={openEditor}>
 								<Pencil class="size-4" />
 								Ubah Draft
 							</Button>
@@ -290,10 +370,12 @@
 							</Button>
 						{/if}
 
+						<!-- Straight to the form: resubmitting a rejection unchanged rarely
+						     helps, and the form is also where the reviewer's note is shown. -->
 						{#if canResubmit}
-							<Button disabled={acting} onclick={() => apply('diajukan')}>
-								<RotateCcw class="size-4" />
-								Ajukan Ulang
+							<Button disabled={acting} onclick={openEditor}>
+								<Pencil class="size-4" />
+								Perbaiki & Ajukan Ulang
 							</Button>
 						{/if}
 					</div>
