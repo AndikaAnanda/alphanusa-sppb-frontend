@@ -17,6 +17,7 @@
 	let email = $state('');
 	let password = $state('');
 	let department = $state('');
+	let whatsapp = $state('');
 	let errors = $state<Record<string, string>>({});
 	let submitting = $state(false);
 
@@ -28,7 +29,7 @@
 		event.preventDefault();
 		if (submitting) return;
 
-		const parsed = registerSchema.safeParse({ name, email, password, department });
+		const parsed = registerSchema.safeParse({ name, email, password, department, whatsapp });
 		if (!parsed.success) {
 			errors = fieldErrors(parsed.error);
 			toast.error('Periksa kembali isian Anda', { description: Object.values(errors)[0] });
@@ -97,6 +98,19 @@
 				autocomplete="organization-title"
 				disabled={submitting}
 				aria-invalid={Boolean(errors.department)}
+			/>
+		</div>
+
+		<div class="space-y-1.5">
+			<Label for="whatsapp">Nomor WhatsApp</Label>
+			<Input
+				id="whatsapp"
+				type="tel"
+				bind:value={whatsapp}
+				placeholder="mis. 081234567890"
+				autocomplete="tel"
+				disabled={submitting}
+				aria-invalid={Boolean(errors.whatsapp)}
 			/>
 		</div>
 

@@ -10,6 +10,7 @@ export interface UserPayload {
 	name: string;
 	email: string;
 	department: string;
+	whatsapp: string;
 	role: Role;
 	password: string;
 }
