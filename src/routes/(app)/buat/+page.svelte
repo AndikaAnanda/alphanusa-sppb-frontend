@@ -4,6 +4,7 @@
 	import Briefcase from '@lucide/svelte/icons/briefcase';
 	import FileIcon from '@lucide/svelte/icons/file';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import Save from '@lucide/svelte/icons/save';
 	import Send from '@lucide/svelte/icons/send';
 	import AlertTriangle from '@lucide/svelte/icons/triangle-alert';
@@ -32,7 +33,7 @@
 	} from '$lib/api/requests';
 	import { ANGGARAN, PERUNTUKAN, PRIORITAS } from '$lib/config/workflow';
 	import { blankItem } from '$lib/domain';
-	import { fmtSize } from '$lib/format';
+	import { fmtDate, fmtSize } from '$lib/format';
 	import { fieldErrors, pengajuanSchema } from '$lib/schema';
 	import { auth } from '$lib/state/auth.svelte';
 	import { dataUrlToBlob } from '$lib/storage';
@@ -43,7 +44,8 @@
 		OptionCard,
 		PendingLampiran,
 		PeruntukanKey,
-		PrioritasKey
+		PrioritasKey,
+		RiwayatEntry
 	} from '$lib/types';
 	import { cn } from '$lib/utils';
 
@@ -67,18 +69,53 @@
 	let existing = $state<LampiranMeta[]>([]);
 	let removingId = $state<string | null>(null);
 
+	// A rejected request is edited through this same form, so the page needs to
+	// know which of the two it is: the wording differs, and the reviewer's note
+	// has to be visible while the requester fixes what it complains about.
+	let isRejected = $state(false);
+	let alasanTolak = $state<RiwayatEntry | null>(null);
+
 	let errors = $state<Record<string, string>>({});
 	let submitting = $state(false);
 	let loading = $state(false);
 	let loadError = $state<string | null>(null);
 
 	// Tracks which id the form was filled from, so the effect below loads once
-	// per draft rather than re-running on every state write it performs.
+	// per request rather than re-running on every state write it performs.
 	let loadedFor: string | null = null;
+
+	/** Back to a blank create form, for leaving edit mode without a remount. */
+	function resetForm() {
+		judul = '';
+		departemen = '';
+		jenisAnggaran = 'opex';
+		peruntukan = 'internal';
+		namaProyek = '';
+		prioritas = 'normal';
+		tanggalDibutuhkan = '';
+		justifikasi = '';
+		items = [blankItem()];
+		lampiran = [];
+		existing = [];
+		isRejected = false;
+		alasanTolak = null;
+		errors = {};
+		loadError = null;
+	}
 
 	$effect(() => {
 		const id = editId;
-		if (!id || loadedFor === id) return;
+		if (!id) {
+			// `/buat?edit=x` and `/buat` are the same route, so navigating between
+			// them reuses this component — without this the previous request's data
+			// (and its rejection banner) would linger on a "new request" form.
+			if (loadedFor !== null) {
+				loadedFor = null;
+				resetForm();
+			}
+			return;
+		}
+		if (loadedFor === id) return;
 		loadedFor = id;
 		void loadDraft(id);
 	});
@@ -88,14 +125,29 @@
 		loadError = null;
 		try {
 			const r = await getRequest(id);
-			if (r.status !== 'draft') {
-				loadError = 'Pengajuan ini sudah diajukan, jadi tidak bisa diubah lagi.';
+			// The API allows edits in exactly these two states; anything in between
+			// is with the reviewer and must not move under them.
+			if (r.status !== 'draft' && r.status !== 'ditolak') {
+				loadError = 'Pengajuan ini sedang diproses, jadi tidak bisa diubah.';
 				return;
 			}
 			if (auth.user && r.pemohonId !== auth.user.id) {
-				loadError = 'Draft ini milik pemohon lain.';
+				loadError = 'Pengajuan ini milik pemohon lain.';
 				return;
 			}
+			isRejected = r.status === 'ditolak';
+			// The newest rejection is the one being answered — earlier rounds are
+			// history, so `riwayat` (oldest-first) is searched from the end.
+			//
+			// Saving a correction also appends a `ditolak` row, authored by the
+			// requester and carrying the API's own "Request updated" text. Those
+			// would shadow the real note, so the reviewer's entry is the one wanted:
+			// anyone but the owner. The unfiltered entry is still a better fallback
+			// than nothing if that ever comes up empty.
+			const ditolak = [...r.riwayat].reverse().filter((h) => h.status === 'ditolak');
+			alasanTolak = isRejected
+				? (ditolak.find((h) => h.oleh !== r.pemohon) ?? ditolak[0] ?? null)
+				: null;
 			judul = r.judul;
 			departemen = r.departemen;
 			jenisAnggaran = r.jenisAnggaran;
@@ -238,14 +290,20 @@
 					await submitRequest(String(id));
 				} catch {
 					submitted = false;
-					toast.warning('Tersimpan sebagai draft', {
-						description: 'Gagal mengubah status ke diajukan — ajukan ulang dari daftar.'
+					toast.warning('Perubahan tersimpan, status belum berubah', {
+						description: 'Gagal mengajukan — coba ajukan lagi dari daftar.'
 					});
 				}
 			}
 
+			// A rejected request keeps that status until it is resubmitted, so the
+			// "saved without submitting" case must not claim it went back to draft.
 			toast.success(kode ? `${kode} tersimpan` : 'Perubahan tersimpan', {
-				description: submitted ? 'Pengajuan telah diajukan.' : 'Disimpan sebagai draft.'
+				description: submitted
+					? 'Pengajuan telah diajukan.'
+					: isRejected
+						? 'Belum diajukan ulang — statusnya masih ditolak.'
+						: 'Disimpan sebagai draft.'
 			});
 			await goto('/daftar');
 		} catch (err) {
@@ -257,25 +315,49 @@
 </script>
 
 <PageHead
-	title={isEdit ? 'Ubah Draft Pengajuan' : 'Buat Pengajuan Pembelian'}
-	description={isEdit
-		? 'Perbarui rincian draft, lalu simpan atau langsung ajukan.'
-		: 'Isi rincian barang dan anggaran, lalu simpan sebagai draft atau langsung ajukan.'}
+	title={isRejected
+		? 'Perbaiki Pengajuan yang Ditolak'
+		: isEdit
+			? 'Ubah Draft Pengajuan'
+			: 'Buat Pengajuan Pembelian'}
+	description={isRejected
+		? 'Perbaiki sesuai catatan admin, lalu ajukan ulang.'
+		: isEdit
+			? 'Perbarui rincian draft, lalu simpan atau langsung ajukan.'
+			: 'Isi rincian barang dan anggaran, lalu simpan sebagai draft atau langsung ajukan.'}
 />
 
 {#if loading}
 	<div class="text-muted-foreground flex items-center justify-center gap-2 py-13 text-[13px]">
 		<LoaderCircle class="size-4 animate-spin" />
-		Memuat draft…
+		Memuat pengajuan…
 	</div>
 {:else if loadError}
 	<Card.Root class="max-w-4xl items-center px-5 py-13 text-center">
 		<AlertTriangle class="text-destructive size-6" />
-		<h3 class="mt-3 text-[15px] font-semibold">Draft tidak bisa diubah</h3>
+		<h3 class="mt-3 text-[15px] font-semibold">Pengajuan tidak bisa diubah</h3>
 		<p class="text-muted-foreground mt-1 text-[13px]">{loadError}</p>
 		<Button href="/daftar" variant="outline" size="sm" class="mt-4">Kembali ke daftar</Button>
 	</Card.Root>
 {:else}
+	<!-- The note that prompted this edit, kept in view while the form is filled. -->
+	{#if alasanTolak}
+		<div
+			class="border-status-ditolak/30 bg-status-ditolak-surface mb-4 max-w-4xl rounded-xl border p-4"
+		>
+			<div class="text-status-ditolak flex items-center gap-2 text-[12.5px] font-semibold">
+				<AlertTriangle class="size-4 shrink-0" />
+				Ditolak oleh {alasanTolak.oleh || 'admin'}
+				{#if alasanTolak.waktu}
+					· {fmtDate(alasanTolak.waktu)}
+				{/if}
+			</div>
+			<p class="mt-1.5 text-[13.5px]">
+				{alasanTolak.catatan || 'Tidak ada catatan yang disertakan.'}
+			</p>
+		</div>
+	{/if}
+
 	<Card.Root class="max-w-4xl gap-0 p-5.5">
 		{#if Object.keys(errors).length > 0}
 			<div
@@ -443,10 +525,12 @@
 			<Button disabled={submitting} onclick={() => submit(false)}>
 				{#if submitting}
 					<LoaderCircle class="size-4 animate-spin" />
+				{:else if isRejected}
+					<RotateCcw class="size-4" />
 				{:else}
 					<Send class="size-4" />
 				{/if}
-				Ajukan
+				{isRejected ? 'Ajukan Ulang' : 'Ajukan'}
 			</Button>
 		</div>
 	</Card.Root>

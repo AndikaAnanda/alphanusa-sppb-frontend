@@ -116,7 +116,8 @@
 		}
 	}
 
-	function editDraft() {
+	/** Opens the create form in edit mode — used for drafts and rejections alike. */
+	function openEditor() {
 		if (!req) return;
 		const id = req.id;
 		// Close first: the sheet is mounted globally, so it would otherwise stay
@@ -354,7 +355,7 @@
 								<Send class="size-4" />
 								Ajukan ke Admin
 							</Button>
-							<Button variant="outline" disabled={acting} onclick={editDraft}>
+							<Button variant="outline" disabled={acting} onclick={openEditor}>
 								<Pencil class="size-4" />
 								Ubah Draft
 							</Button>
@@ -369,10 +370,12 @@
 							</Button>
 						{/if}
 
+						<!-- Straight to the form: resubmitting a rejection unchanged rarely
+						     helps, and the form is also where the reviewer's note is shown. -->
 						{#if canResubmit}
-							<Button disabled={acting} onclick={() => apply('diajukan')}>
-								<RotateCcw class="size-4" />
-								Ajukan Ulang
+							<Button disabled={acting} onclick={openEditor}>
+								<Pencil class="size-4" />
+								Perbaiki & Ajukan Ulang
 							</Button>
 						{/if}
 					</div>
