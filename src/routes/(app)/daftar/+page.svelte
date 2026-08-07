@@ -1,6 +1,4 @@
 <script lang="ts">
-	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import PlusCircle from '@lucide/svelte/icons/circle-plus';
 	import ClipboardList from '@lucide/svelte/icons/clipboard-list';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
@@ -13,6 +11,7 @@
 	import RequestFilters from '$lib/components/requests/request-filters.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
+	import * as Pagination from '$lib/components/ui/pagination';
 	import { auth } from '$lib/state/auth.svelte';
 	import { requests } from '$lib/state/requests.svelte';
 
@@ -98,29 +97,34 @@
 		<RequestCard {req} onOpen={(id) => void requests.openDetail(id)} />
 	{/each}
 
-	{#if pages > 1}
-		<div class="mt-4 flex items-center justify-center gap-3">
-			<Button
-				variant="outline"
-				size="sm"
-				disabled={requests.page <= 1 || requests.loading}
-				onclick={() => requests.setPage(requests.page - 1)}
-			>
-				<ChevronLeft class="size-3.5" />
-				Sebelumnya
-			</Button>
-			<span class="text-muted-foreground text-xs">
-				Halaman {requests.page} dari {pages}
-			</span>
-			<Button
-				variant="outline"
-				size="sm"
-				disabled={requests.page >= pages || requests.loading}
-				onclick={() => requests.setPage(requests.page + 1)}
-			>
-				Berikutnya
-				<ChevronRight class="size-3.5" />
-			</Button>
-		</div>
-	{/if}
+	<!-- Always rendered, even at a single page: the controls disable themselves,
+	     and keeping them in place stops the page height from shifting as filters
+	     narrow the results. -->
+	<Pagination.Root
+		class="mt-4"
+		count={meta?.total ?? list.length}
+		perPage={requests.limit}
+		page={requests.page}
+		onPageChange={(p) => requests.setPage(p)}
+	>
+		{#snippet children({ pages: pageItems, currentPage })}
+			<Pagination.Content>
+				<Pagination.Item>
+					<Pagination.PrevButton disabled={currentPage <= 1 || requests.loading} />
+				</Pagination.Item>
+				{#each pageItems as p (p.key)}
+					<Pagination.Item>
+						{#if p.type === 'ellipsis'}
+							<Pagination.Ellipsis />
+						{:else}
+							<Pagination.Link page={p} isActive={currentPage === p.value} />
+						{/if}
+					</Pagination.Item>
+				{/each}
+				<Pagination.Item>
+					<Pagination.NextButton disabled={currentPage >= pages || requests.loading} />
+				</Pagination.Item>
+			</Pagination.Content>
+		{/snippet}
+	</Pagination.Root>
 {/if}
