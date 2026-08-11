@@ -1,5 +1,6 @@
-import { uid } from '$lib/domain';
-import type { ItemBarang } from '$lib/types';
+import { ANGGARAN, PERUNTUKAN, PRIORITAS, STATUS } from '$lib/config/workflow';
+import { subtotalOf, uid } from '$lib/domain';
+import type { ItemBarang, PurchaseRequest } from '$lib/types';
 
 /** Beyond this, something is off — a plain item list never gets this big. */
 export const MAX_SPREADSHEET_SIZE = 2 * 1048576; // 2 MB
@@ -176,6 +177,102 @@ export async function parseItemSpreadsheet(file: File): Promise<SpreadsheetImpor
 	});
 
 	return errors.length > 0 ? { items: [], errors } : { items, errors: [] };
+}
+
+/** yyyy-mm-dd: unambiguous and sorts correctly as text in a spreadsheet. */
+const isoDate = (s: string): string => (s ? s.slice(0, 10) : '');
+
+/**
+ * Doubles as the column order and as the header row for an empty export, so the
+ * two cannot drift apart.
+ */
+const EXPORT_HEADERS = [
+	'Kode',
+	'Judul',
+	'Pemohon',
+	'Departemen',
+	'Status',
+	'Jenis Anggaran',
+	'Peruntukan',
+	'Nama Proyek',
+	'Prioritas',
+	'Tanggal Dibuat',
+	'Tanggal Dibutuhkan',
+	'Nama Barang',
+	'Spesifikasi',
+	'Jumlah',
+	'Satuan',
+	'Harga Satuan',
+	'Subtotal'
+];
+
+/** The numeric columns are blank, not zero, on a request that has no items. */
+type ExportRow = Record<string, string | number>;
+
+/**
+ * One row per item, not per request — the report is read at the barang level,
+ * and the request columns repeating per row is what makes it pivotable.
+ *
+ * A request with no items still contributes one row with the item columns
+ * blank, so nothing silently vanishes from the export.
+ *
+ * Numbers stay numbers (not formatted rupiah strings) so the sheet can sum them.
+ */
+export async function exportRequestsToSpreadsheet(
+	rows: PurchaseRequest[],
+	from: string,
+	to: string
+) {
+	const XLSX = await import('xlsx');
+
+	const flat = rows.flatMap((r): ExportRow[] => {
+		const head = {
+			Kode: r.kode,
+			Judul: r.judul,
+			Pemohon: r.pemohon,
+			Departemen: r.departemen,
+			Status: STATUS[r.status]?.label ?? r.status,
+			'Jenis Anggaran': ANGGARAN[r.jenisAnggaran]?.label ?? r.jenisAnggaran,
+			Peruntukan: PERUNTUKAN[r.peruntukan]?.label ?? r.peruntukan,
+			'Nama Proyek': r.namaProyek ?? '',
+			Prioritas: PRIORITAS[r.prioritas]?.label ?? r.prioritas,
+			'Tanggal Dibuat': isoDate(r.dibuatPada),
+			'Tanggal Dibutuhkan': isoDate(r.tanggalDibutuhkan)
+		};
+		if (r.items.length === 0) {
+			return [
+				{
+					...head,
+					'Nama Barang': '',
+					Spesifikasi: '',
+					Jumlah: '',
+					Satuan: '',
+					'Harga Satuan': '',
+					Subtotal: ''
+				}
+			];
+		}
+		return r.items.map((i) => ({
+			...head,
+			'Nama Barang': i.nama,
+			Spesifikasi: i.spesifikasi,
+			Jumlah: Number(i.qty) || 0,
+			Satuan: i.satuan,
+			'Harga Satuan': Number(i.hargaSatuan) || 0,
+			Subtotal: subtotalOf(i)
+		}));
+	});
+
+	// An empty range still gets a sheet with headers: a file that opens and shows
+	// nothing reads as "no data", where a failed download reads as a bug.
+	const sheet =
+		flat.length > 0
+			? XLSX.utils.json_to_sheet(flat, { header: EXPORT_HEADERS })
+			: XLSX.utils.aoa_to_sheet([EXPORT_HEADERS]);
+
+	const book = XLSX.utils.book_new();
+	XLSX.utils.book_append_sheet(book, sheet, 'Pengajuan');
+	XLSX.writeFile(book, `laporan-pengajuan-${from}_${to}.xlsx`);
 }
 
 /** Header row plus one filled example, so the expected columns are obvious. */

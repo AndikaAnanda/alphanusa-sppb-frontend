@@ -1,12 +1,14 @@
 <script lang="ts">
 	import PlusCircle from '@lucide/svelte/icons/circle-plus';
 	import ClipboardList from '@lucide/svelte/icons/clipboard-list';
+	import FileSpreadsheet from '@lucide/svelte/icons/file-spreadsheet';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import { onMount } from 'svelte';
 
 	import PageHead from '$lib/components/layout/page-head.svelte';
+	import ExportDialog from '$lib/components/requests/export-dialog.svelte';
 	import RequestCard from '$lib/components/requests/request-card.svelte';
 	import RequestFilters from '$lib/components/requests/request-filters.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -18,6 +20,8 @@
 	onMount(() => {
 		void requests.fetchList();
 	});
+
+	let exportOpen = $state(false);
 
 	const list = $derived(requests.list);
 	const meta = $derived(requests.meta);
@@ -31,12 +35,18 @@
 		: 'Pantau status pengajuan pembelian barang.'}
 >
 	{#snippet actions()}
+		<Button variant="outline" size="sm" onclick={() => (exportOpen = true)}>
+			<FileSpreadsheet class="size-4" />
+			Ekspor Excel
+		</Button>
 		<Button href="/buat" size="sm">
 			<PlusCircle class="size-4" />
 			Buat Pengajuan
 		</Button>
 	{/snippet}
 </PageHead>
+
+<ExportDialog bind:open={exportOpen} />
 
 <RequestFilters />
 

@@ -32,5 +32,12 @@ export function fmtSize(b: number): string {
 	return (b / 1048576).toFixed(1) + ' MB';
 }
 
-/** ISO date (yyyy-mm-dd) suitable for <input type="date">. */
-export const toDateInput = (d: Date): string => d.toISOString().slice(0, 10);
+/**
+ * ISO date (yyyy-mm-dd) suitable for <input type="date">.
+ *
+ * Read off the local calendar fields rather than via `toISOString`, which would
+ * convert to UTC first and land on the previous day for any positive-offset
+ * zone — in WIB (UTC+7) a local midnight is 17:00 the day before.
+ */
+export const toDateInput = (d: Date): string =>
+	`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

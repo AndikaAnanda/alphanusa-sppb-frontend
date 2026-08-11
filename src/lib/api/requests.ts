@@ -14,6 +14,12 @@ export interface ListParams {
 	search?: string;
 	status?: StatusKey;
 	jenis_anggaran?: AnggaranKey;
+	/**
+	 * Filter on `created_at`, both `yyyy-mm-dd`. `end_date` is parsed as midnight,
+	 * so it excludes the day it names — pass the day *after* the last one wanted.
+	 */
+	start_date?: string;
+	end_date?: string;
 }
 
 /**

@@ -10,6 +10,7 @@ import {
 	submitRequest,
 	type ListParams
 } from '$lib/api/requests';
+import { exportRequestsToSpreadsheet } from '$lib/spreadsheet';
 import type { PurchaseRequest, RequestFilters, RequestListMeta, StatusKey } from '$lib/types';
 
 const emptyFilters = (): RequestFilters => ({
@@ -17,6 +18,24 @@ const emptyFilters = (): RequestFilters => ({
 	status: 'all',
 	anggaran: 'all'
 });
+
+/** Bigger than the on-screen page: nothing is rendered, and the whole range has
+ *  to be in hand before the file can be written. */
+const EXPORT_PAGE_SIZE = 100;
+/** Backstop against sweeping the entire table if a range ever matches far more
+ *  than a month's worth of requests. */
+const EXPORT_MAX_PAGES = 50;
+
+/**
+ * The day after `isoDay`, as yyyy-mm-dd. Done in UTC on purpose: going through
+ * local time and back out via `toISOString` would shift the date a day earlier
+ * for any positive-offset zone, WIB included.
+ */
+function dayAfter(isoDay: string): string {
+	const d = new Date(`${isoDay}T00:00:00Z`);
+	d.setUTCDate(d.getUTCDate() + 1);
+	return d.toISOString().slice(0, 10);
+}
 
 /** Each status change has its own endpoint; pick it by the status being moved to. */
 const ACTION_BY_TARGET: Partial<
@@ -133,6 +152,41 @@ class RequestStore {
 			this.queue = [];
 			this.pendingCount = 0;
 		}
+	}
+
+	/**
+	 * Pulls every request created within [from, to] and writes it to a spreadsheet.
+	 * Returns how many were exported so the caller can say so.
+	 *
+	 * The window is applied server-side. `end_date` is exclusive at midnight, so
+	 * the day *after* `to` is what gets sent — otherwise anything filed later on
+	 * the final day would be missing from the report.
+	 *
+	 * The on-screen filters are deliberately ignored: an export is asked for by
+	 * date range, and quietly narrowing it to whatever the list happens to be
+	 * showing would hand over an incomplete report that still looks complete.
+	 */
+	async exportRange(from: string, to: string): Promise<number> {
+		const window = {
+			limit: EXPORT_PAGE_SIZE,
+			start_date: from,
+			end_date: dayAfter(to)
+		};
+
+		const rows: PurchaseRequest[] = [];
+		let page = 1;
+		let pages = 1;
+		do {
+			const { data, meta } = await listRequests({ ...window, page });
+			rows.push(...data);
+			pages = meta?.pages ?? 1;
+			page += 1;
+		} while (page <= pages && page <= EXPORT_MAX_PAGES);
+
+		// The list rows already carry their items, so there is nothing further to
+		// fetch before writing the file.
+		await exportRequestsToSpreadsheet(rows, from, to);
+		return rows.length;
 	}
 
 	async openDetail(id: string) {
