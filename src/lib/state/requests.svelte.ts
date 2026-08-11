@@ -16,7 +16,9 @@ import type { PurchaseRequest, RequestFilters, RequestListMeta, StatusKey } from
 const emptyFilters = (): RequestFilters => ({
 	q: '',
 	status: 'all',
-	anggaran: 'all'
+	anggaran: 'all',
+	startDate: '',
+	endDate: ''
 });
 
 /** Bigger than the on-screen page: nothing is rendered, and the whole range has
@@ -83,13 +85,17 @@ class RequestStore {
 	#listReq = 0;
 
 	#listParams(): ListParams {
-		const { q, status, anggaran } = this.filters;
+		const { q, status, anggaran, startDate, endDate } = this.filters;
 		return {
 			page: this.page,
 			limit: this.limit,
 			search: q || undefined,
 			status: status === 'all' ? undefined : status,
-			jenis_anggaran: anggaran === 'all' ? undefined : anggaran
+			jenis_anggaran: anggaran === 'all' ? undefined : anggaran,
+			start_date: startDate || undefined,
+			// The filter reads as inclusive, but the API cuts at midnight of the day
+			// named — so the day after is what covers the whole of `endDate`.
+			end_date: endDate ? dayAfter(endDate) : undefined
 		};
 	}
 
@@ -126,8 +132,10 @@ class RequestStore {
 	}
 
 	get hasActiveFilters(): boolean {
-		const { q, status, anggaran } = this.filters;
-		return Boolean(q) || status !== 'all' || anggaran !== 'all';
+		const { q, status, anggaran, startDate, endDate } = this.filters;
+		return (
+			Boolean(q) || status !== 'all' || anggaran !== 'all' || Boolean(startDate) || Boolean(endDate)
+		);
 	}
 
 	resetFilters() {

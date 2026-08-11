@@ -129,6 +129,9 @@ export interface RequestFilters {
 	q: string;
 	status: StatusKey | 'all';
 	anggaran: AnggaranKey | 'all';
+	/** Both yyyy-mm-dd and inclusive, filtering on the date the request was made. */
+	startDate: string;
+	endDate: string;
 }
 
 /** Pagination block returned alongside every request list. */
