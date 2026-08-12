@@ -22,5 +22,6 @@ export const blankItem = (): ItemBarang => ({
 	spesifikasi: '',
 	qty: 1,
 	satuan: 'unit',
-	hargaSatuan: ''
+	hargaSatuan: '',
+	dibayar: false
 });

@@ -171,7 +171,8 @@ export async function parseItemSpreadsheet(file: File): Promise<SpreadsheetImpor
 				spesifikasi: String(cell('spesifikasi') ?? '').trim(),
 				qty,
 				satuan,
-				hargaSatuan
+				hargaSatuan,
+				dibayar: false
 			});
 		}
 	});
@@ -203,7 +204,8 @@ const EXPORT_HEADERS = [
 	'Jumlah',
 	'Satuan',
 	'Harga Satuan',
-	'Subtotal'
+	'Subtotal',
+	'Dibayar'
 ];
 
 /** The numeric columns are blank, not zero, on a request that has no items. */
@@ -248,7 +250,8 @@ export async function exportRequestsToSpreadsheet(
 					Jumlah: '',
 					Satuan: '',
 					'Harga Satuan': '',
-					Subtotal: ''
+					Subtotal: '',
+					Dibayar: ''
 				}
 			];
 		}
@@ -259,7 +262,8 @@ export async function exportRequestsToSpreadsheet(
 			Jumlah: Number(i.qty) || 0,
 			Satuan: i.satuan,
 			'Harga Satuan': Number(i.hargaSatuan) || 0,
-			Subtotal: subtotalOf(i)
+			Subtotal: subtotalOf(i),
+			Dibayar: i.dibayar ? 'Ya' : 'Belum'
 		}));
 	});
 

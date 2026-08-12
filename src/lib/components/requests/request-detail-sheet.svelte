@@ -5,6 +5,8 @@
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import Paperclip from '@lucide/svelte/icons/paperclip';
 	import Pencil from '@lucide/svelte/icons/pencil';
+	import PlusCircle from '@lucide/svelte/icons/circle-plus';
+	import Save from '@lucide/svelte/icons/save';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import Send from '@lucide/svelte/icons/send';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -13,13 +15,22 @@
 	import { toast } from 'svelte-sonner';
 
 	import { getErrorMessage } from '$lib/api/client';
-	import { uploadAttachment } from '$lib/api/requests';
+	import {
+		addRequestItem,
+		deleteRequestItem,
+		patchRequestItem,
+		setItemsPaid,
+		uploadAttachment,
+		type CreateItemPayload
+	} from '$lib/api/requests';
 	import AnggaranChip from '$lib/components/chips/anggaran-chip.svelte';
 	import PrioritasChip from '$lib/components/chips/prioritas-chip.svelte';
 	import StatusChip from '$lib/components/chips/status-chip.svelte';
 	import AttachmentRow from '$lib/components/requests/attachment-row.svelte';
 	import StatusTimeline from '$lib/components/requests/status-timeline.svelte';
 	import { Button } from '$lib/components/ui/button';
+	import { Checkbox } from '$lib/components/ui/checkbox';
+	import { Input } from '$lib/components/ui/input';
 	import { ScrollArea } from '$lib/components/ui/scroll-area';
 	import * as Sheet from '$lib/components/ui/sheet';
 	import { Textarea } from '$lib/components/ui/textarea';
@@ -30,7 +41,7 @@
 	import { requests } from '$lib/state/requests.svelte';
 	import { MAX_FILE } from '$lib/storage';
 	import { users } from '$lib/state/users.svelte';
-	import type { StatusKey } from '$lib/types';
+	import type { ItemBarang, StatusKey } from '$lib/types';
 	import { cn } from '$lib/utils';
 
 	const req = $derived(requests.open);
@@ -47,6 +58,155 @@
 	const hasFooter = $derived(actions.length > 0 || canResubmit || canEditDraft);
 	/** Closing the loop is where proof of delivery belongs — a receipt, a photo. */
 	const canAttachOnReceive = $derived(actions.some((a) => a.to === 'diterima'));
+
+	// Items become the admin's to manage while the request is being processed:
+	// prices get corrected to what was actually quoted, and each purchase is
+	// ticked off as it is paid. `diproses` only — the server rejects item writes
+	// in every other status (verified 2026-08-12), and payment can't precede
+	// "Mulai Proses" anyway. Drafts stay with the owner via the edit form.
+	const canEditItems = $derived(auth.isAdmin && req?.status === 'diproses');
+	/**
+	 * Server state only — unsaved ticks don't count. This is what locks
+	 * "Tandai Diterima": a request closes only after every item is paid for.
+	 */
+	const hasUnpaid = $derived(Boolean(req && req.items.some((i) => !i.dibayar)));
+
+	/** Ticks not yet sent, keyed by item id; absent means "as the server has it". */
+	let pendingPaid = $state<Record<string, boolean>>({});
+	const paidDirty = $derived(Object.keys(pendingPaid).length > 0);
+	let itemBusy = $state(false);
+
+	/** The row being edited inline, or 'new' for the add-item row. */
+	let editItemId = $state<string | null>(null);
+	let fNama = $state('');
+	let fSpek = $state('');
+	let fQty = $state('');
+	let fSatuan = $state('');
+	let fHarga = $state('');
+
+	function togglePaid(item: ItemBarang) {
+		const next = !(pendingPaid[item.id] ?? item.dibayar);
+		if (next === item.dibayar) {
+			// Back to what the server already has — nothing to send for this row.
+			const { [item.id]: _, ...rest } = pendingPaid;
+			pendingPaid = rest;
+		} else {
+			pendingPaid = { ...pendingPaid, [item.id]: next };
+		}
+	}
+
+	async function savePaid() {
+		if (!req || itemBusy || !paidDirty) return;
+		const id = req.id;
+		const changes = Object.entries(pendingPaid).map(([itemId, pay]) => ({ id: itemId, pay }));
+		itemBusy = true;
+		try {
+			await setItemsPaid(id, changes);
+			await requests.openDetail(id);
+			// The pay route has answered 200 without persisting before (a swallowed
+			// DB error server-side), so success is judged by what came back, not by
+			// the status code.
+			const fresh = requests.detail;
+			const failed = changes.filter((c) => {
+				const item = fresh?.items.find((i) => i.id === c.id);
+				return item !== undefined && item.dibayar !== c.pay;
+			});
+			if (failed.length > 0) {
+				toast.error('Tanda bayar tidak tersimpan', {
+					description: `${failed.length} barang kembali ke nilai semula — coba lagi, atau laporkan ke tim backend.`
+				});
+				pendingPaid = Object.fromEntries(failed.map((c) => [c.id, c.pay]));
+			} else {
+				pendingPaid = {};
+				toast.success('Tanda bayar disimpan.');
+			}
+		} catch (err) {
+			toast.error('Gagal menyimpan tanda bayar', { description: getErrorMessage(err) });
+		} finally {
+			itemBusy = false;
+		}
+	}
+
+	function startEditItem(item: ItemBarang) {
+		editItemId = item.id;
+		fNama = item.nama;
+		fSpek = item.spesifikasi;
+		fQty = String(item.qty);
+		fSatuan = item.satuan;
+		fHarga = String(item.hargaSatuan);
+	}
+
+	function startAddItem() {
+		editItemId = 'new';
+		fNama = '';
+		fSpek = '';
+		fQty = '1';
+		fSatuan = 'unit';
+		fHarga = '';
+	}
+
+	const cancelEditItem = () => (editItemId = null);
+
+	/** null when a field is invalid — the same rules the create form applies. */
+	function itemPayload(): CreateItemPayload | null {
+		const qty = Number(fQty);
+		const harga = Number(fHarga);
+		if (!fNama.trim() || !fSatuan.trim()) return null;
+		if (!Number.isFinite(qty) || qty <= 0) return null;
+		if (!Number.isFinite(harga) || harga < 0) return null;
+		return {
+			nama: fNama.trim(),
+			spesifikasi: fSpek.trim() || undefined,
+			qty,
+			satuan: fSatuan.trim(),
+			harga_satuan: harga
+		};
+	}
+
+	async function saveEditItem() {
+		if (!req || itemBusy || editItemId === null) return;
+		const payload = itemPayload();
+		if (!payload) {
+			toast.error('Periksa isian barang', {
+				description: 'Nama dan satuan wajib diisi; jumlah harus lebih dari 0.'
+			});
+			return;
+		}
+		const id = req.id;
+		const isNew = editItemId === 'new';
+		itemBusy = true;
+		try {
+			if (isNew) {
+				await addRequestItem(id, payload);
+			} else {
+				await patchRequestItem(id, editItemId, payload);
+			}
+			editItemId = null;
+			await requests.openDetail(id);
+			toast.success(isNew ? 'Barang ditambahkan.' : 'Barang diperbarui.');
+		} catch (err) {
+			toast.error(isNew ? 'Gagal menambah barang' : 'Gagal memperbarui barang', {
+				description: getErrorMessage(err)
+			});
+		} finally {
+			itemBusy = false;
+		}
+	}
+
+	async function removeItem(item: ItemBarang) {
+		if (!req || itemBusy) return;
+		const id = req.id;
+		itemBusy = true;
+		try {
+			await deleteRequestItem(id, item.id);
+			await requests.openDetail(id);
+			toast.success(`${item.nama} dihapus dari rincian.`);
+		} catch (err) {
+			toast.error('Gagal menghapus barang', { description: getErrorMessage(err) });
+		} finally {
+			itemBusy = false;
+		}
+	}
 
 	let note = $state('');
 	let acting = $state(false);
@@ -131,6 +291,8 @@
 			requests.closeDetail();
 			note = '';
 			receiptFiles = [];
+			pendingPaid = {};
+			editItemId = null;
 		}
 	}
 </script>
@@ -247,23 +409,103 @@
 					</dl>
 
 					{@render sectionLabel('Rincian Barang')}
+					{#if canEditItems}
+						<p class="text-muted-foreground mb-2 text-[11.5px]">
+							Centang barang yang sudah dibayar, lalu simpan. Harga dan rincian lain juga bisa
+							diubah di sini.
+						</p>
+					{/if}
 					{#each req.items as item (item.id)}
-						<div class="bg-card mb-2 flex justify-between gap-3 rounded-[10px] border px-3 py-2.5">
-							<div class="min-w-0">
-								<div class="text-[13.5px] font-semibold">{item.nama}</div>
-								{#if item.spesifikasi}
-									<div class="text-muted-foreground mt-0.5 text-[11.5px]">{item.spesifikasi}</div>
+						{#if editItemId === item.id}
+							{@render itemEditor(false)}
+						{:else}
+							<div
+								class="bg-card mb-2 flex items-start justify-between gap-3 rounded-[10px] border px-3 py-2.5"
+							>
+								{#if canEditItems}
+									<Checkbox
+										class="mt-0.5"
+										checked={pendingPaid[item.id] ?? item.dibayar}
+										disabled={itemBusy}
+										onCheckedChange={() => togglePaid(item)}
+										aria-label={`Tandai ${item.nama} sudah dibayar`}
+									/>
 								{/if}
-								<div class="text-muted-foreground tabular mt-1 font-mono text-[11.5px]">
-									{item.qty}
-									{item.satuan} × {rupiah(Number(item.hargaSatuan))}
+								<div class="min-w-0 flex-1">
+									<div class="flex flex-wrap items-center gap-1.5">
+										<span class="text-[13.5px] font-semibold">{item.nama}</span>
+										{#if pendingPaid[item.id] ?? item.dibayar}
+											<span
+												class="bg-status-diterima-surface text-status-diterima rounded px-1.5 py-px text-[10px] font-semibold"
+											>
+												Dibayar{pendingPaid[item.id] !== undefined ? ' — belum disimpan' : ''}
+											</span>
+										{/if}
+									</div>
+									{#if item.spesifikasi}
+										<div class="text-muted-foreground mt-0.5 text-[11.5px]">{item.spesifikasi}</div>
+									{/if}
+									<div class="text-muted-foreground tabular mt-1 font-mono text-[11.5px]">
+										{item.qty}
+										{item.satuan} × {rupiah(Number(item.hargaSatuan))}
+									</div>
+								</div>
+								<div class="flex shrink-0 flex-col items-end gap-1.5">
+									<div class="tabular font-mono text-[13.5px] font-semibold whitespace-nowrap">
+										{rupiah(subtotalOf(item))}
+									</div>
+									{#if canEditItems}
+										<div class="flex gap-1">
+											<Button
+												variant="ghost"
+												size="icon"
+												class="size-7"
+												disabled={itemBusy}
+												onclick={() => startEditItem(item)}
+											>
+												<Pencil class="size-3.5" />
+												<span class="sr-only">Ubah {item.nama}</span>
+											</Button>
+											<Button
+												variant="ghost"
+												size="icon"
+												class="hover:text-destructive size-7"
+												disabled={itemBusy || req.items.length <= 1}
+												onclick={() => removeItem(item)}
+											>
+												<Trash2 class="size-3.5" />
+												<span class="sr-only">Hapus {item.nama}</span>
+											</Button>
+										</div>
+									{/if}
 								</div>
 							</div>
-							<div class="tabular font-mono text-[13.5px] font-semibold whitespace-nowrap">
-								{rupiah(subtotalOf(item))}
-							</div>
-						</div>
+						{/if}
 					{/each}
+
+					{#if canEditItems}
+						{#if editItemId === 'new'}
+							{@render itemEditor(true)}
+						{/if}
+						<div class="mt-1 flex flex-wrap gap-2">
+							{#if editItemId !== 'new'}
+								<Button variant="outline" size="sm" disabled={itemBusy} onclick={startAddItem}>
+									<PlusCircle class="size-3.5" />
+									Tambah Barang
+								</Button>
+							{/if}
+							{#if paidDirty}
+								<Button size="sm" disabled={itemBusy} onclick={savePaid}>
+									{#if itemBusy}
+										<LoaderCircle class="size-3.5 animate-spin" />
+									{:else}
+										<Save class="size-3.5" />
+									{/if}
+									Simpan Tanda Bayar ({Object.keys(pendingPaid).length})
+								</Button>
+							{/if}
+						</div>
+					{/if}
 
 					<div class="mt-3.5 flex items-center justify-between border-t pt-3.5">
 						<span class="text-sm font-semibold">Total estimasi</span>
@@ -336,13 +578,18 @@
 							{/each}
 						</div>
 					{/if}
+					{#if actions.some((a) => a.to === 'diterima') && hasUnpaid}
+						<p class="text-muted-foreground text-[11.5px]">
+							Tandai semua barang sudah dibayar dulu sebelum pengajuan bisa ditandai diterima.
+						</p>
+					{/if}
 					<div class="flex flex-wrap gap-2.5">
 						{#each actions as action (action.to)}
 							{@const Icon = action.icon}
 							<Button
 								variant={action.variant}
 								class={cn(action.class)}
-								disabled={acting}
+								disabled={acting || (action.to === 'diterima' && hasUnpaid)}
 								onclick={() => apply(action.to)}
 							>
 								<Icon class="size-4" />
@@ -391,4 +638,47 @@
 	>
 		{text}
 	</h3>
+{/snippet}
+
+{#snippet itemEditor(isNew: boolean)}
+	<div class="bg-card mb-2 flex flex-col gap-2 rounded-[10px] border px-3 py-2.5">
+		<div class="text-[12px] font-semibold">{isNew ? 'Barang baru' : 'Ubah barang'}</div>
+		<Input bind:value={fNama} placeholder="Nama barang" aria-label="Nama barang" class="h-8.5" />
+		<Input
+			bind:value={fSpek}
+			placeholder="Spesifikasi (opsional)"
+			aria-label="Spesifikasi"
+			class="h-8.5"
+		/>
+		<div class="grid grid-cols-3 gap-2">
+			<Input
+				bind:value={fQty}
+				type="number"
+				min="1"
+				placeholder="Jumlah"
+				aria-label="Jumlah"
+				class="h-8.5"
+			/>
+			<Input bind:value={fSatuan} placeholder="Satuan" aria-label="Satuan" class="h-8.5" />
+			<Input
+				bind:value={fHarga}
+				type="number"
+				min="0"
+				placeholder="Harga satuan"
+				aria-label="Harga satuan"
+				class="h-8.5"
+			/>
+		</div>
+		<div class="flex justify-end gap-2">
+			<Button variant="ghost" size="sm" disabled={itemBusy} onclick={cancelEditItem}>Batal</Button>
+			<Button size="sm" disabled={itemBusy} onclick={saveEditItem}>
+				{#if itemBusy}
+					<LoaderCircle class="size-3.5 animate-spin" />
+				{:else}
+					<Save class="size-3.5" />
+				{/if}
+				Simpan
+			</Button>
+		</div>
+	</div>
 {/snippet}

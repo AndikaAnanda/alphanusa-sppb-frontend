@@ -62,6 +62,7 @@ interface ApiItemRow {
 	qty: number | string;
 	satuan: string;
 	harga_satuan: number | string;
+	dibayar?: boolean;
 }
 
 interface ApiAttachmentRow {
@@ -110,7 +111,8 @@ function toPurchaseRequest(row: ApiRequestRow): PurchaseRequest {
 			spesifikasi: i.spesifikasi ?? '',
 			qty: i.qty,
 			satuan: i.satuan,
-			hargaSatuan: i.harga_satuan
+			hargaSatuan: i.harga_satuan,
+			dibayar: i.dibayar ?? false
 		})),
 		lampiran: attachments.map((a) => ({
 			id: String(a.id),
@@ -169,6 +171,22 @@ async function postAction(
 		catatan
 	});
 	return data.data;
+}
+
+export type BatchAction = 'approve' | 'reject' | 'process' | 'receive';
+
+/**
+ * The same four workflow actions applied to many requests in one call —
+ * `POST /request-batch/{action}` with the ids in the body. Note the group is
+ * singular (`request-batch`), unlike every other route here, and there is no
+ * batch `submit`.
+ *
+ * `ids` must be sent as strings. Numbers fail the server's `[]string` unmarshal,
+ * and its handler currently reacts by acting on an unrelated request instead of
+ * rejecting the call — so the `map(String)` is load-bearing, not cosmetic.
+ */
+export async function batchAction(action: BatchAction, ids: string[], catatan = ''): Promise<void> {
+	await api.post(`/request-batch/${action}`, { catatan, ids: ids.map(String) });
 }
 
 export const submitRequest = (id: string, catatan = '') => postAction(id, 'submit', catatan);
@@ -230,6 +248,47 @@ export async function createRequest(
  */
 export async function updateRequest(id: string, payload: CreatePayload): Promise<void> {
 	await api.put(`/requests/${id}`, payload);
+}
+
+/**
+ * The item routes accept `CreateItemPayload`'s shape (the server calls it
+ * `RequestItemInput`). Admin-only, and the server additionally gates them on
+ * the request's status.
+ *
+ * PATCH always gets the complete item, not just the changed fields: the
+ * server binds into value types (no pointers), so a partial body could read
+ * as "set everything else to zero". Sending the full row is correct under
+ * either interpretation.
+ */
+export async function patchRequestItem(
+	requestId: string,
+	itemId: string,
+	payload: CreateItemPayload
+): Promise<void> {
+	await api.patch(`/requests/${requestId}/items/${itemId}`, payload);
+}
+
+export async function addRequestItem(requestId: string, payload: CreateItemPayload): Promise<void> {
+	await api.post(`/requests/${requestId}/items`, payload);
+}
+
+export async function deleteRequestItem(requestId: string, itemId: string): Promise<void> {
+	await api.delete(`/requests/${requestId}/items/${itemId}`);
+}
+
+/**
+ * Marks items paid/unpaid in one call — `{items: [{id, pay}]}`, both
+ * directions at once. `id` goes through String() deliberately: the server
+ * declares it a string, and its sibling batch route silently acted on the
+ * wrong request when handed numbers (see `batchAction`).
+ */
+export async function setItemsPaid(
+	requestId: string,
+	changes: { id: string; pay: boolean }[]
+): Promise<void> {
+	await api.post(`/requests/${requestId}/pay`, {
+		items: changes.map((c) => ({ id: String(c.id), pay: c.pay }))
+	});
 }
 
 export interface UploadedAttachment {

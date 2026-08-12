@@ -68,6 +68,8 @@ export interface ItemBarang {
 	qty: number | string;
 	satuan: string;
 	hargaSatuan: number | string;
+	/** Marked per item by the admin once the purchase is actually paid for. */
+	dibayar: boolean;
 }
 
 /** Only metadata lives on the request — the bytes are stored under their own key. */

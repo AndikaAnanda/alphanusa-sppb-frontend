@@ -1,6 +1,7 @@
 import { getErrorMessage } from '$lib/api/client';
 import {
 	approveRequest,
+	batchAction,
 	deleteRequest,
 	getRequest,
 	listRequests,
@@ -8,6 +9,7 @@ import {
 	receiveRequest,
 	rejectRequest,
 	submitRequest,
+	type BatchAction,
 	type ListParams
 } from '$lib/api/requests';
 import { exportRequestsToSpreadsheet } from '$lib/spreadsheet';
@@ -51,6 +53,20 @@ const ACTION_BY_TARGET: Partial<
 };
 
 /**
+ * The batch endpoints cover four of the five actions — `submit` has no batch
+ * route, which is why `diajukan` is absent here while it exists above.
+ */
+const BATCH_BY_TARGET: Partial<Record<StatusKey, BatchAction>> = {
+	disetujui: 'approve',
+	ditolak: 'reject',
+	diproses: 'process',
+	diterima: 'receive'
+};
+
+/** Statuses an admin can move a whole selection to. */
+export const BULK_TARGETS = Object.keys(BATCH_BY_TARGET) as StatusKey[];
+
+/**
  * Purchase requests, all of them served by the API.
  *
  * Nothing is cached in localStorage: the list is paginated and filtered
@@ -70,6 +86,10 @@ class RequestStore {
 	/** The dashboard queue and the nav badge, from one `status=diajukan` query. */
 	queue = $state<PurchaseRequest[]>([]);
 	pendingCount = $state(0);
+
+	/** Ids ticked on the current page of `/daftar`, for the bulk action bar. */
+	selected = $state<string[]>([]);
+	bulkRunning = $state(false);
 
 	openId = $state<string | null>(null);
 	detail = $state<PurchaseRequest | null>(null);
@@ -124,10 +144,35 @@ class RequestStore {
 		}
 	}
 
-	/** Any filter change starts over at page one — page 3 of the old query is meaningless. */
+	isSelected(id: string): boolean {
+		return this.selected.includes(id);
+	}
+
+	toggleSelect(id: string) {
+		this.selected = this.isSelected(id)
+			? this.selected.filter((x) => x !== id)
+			: [...this.selected, id];
+	}
+
+	/** Ticks every id given, or clears them all if they are already ticked. */
+	toggleAll(ids: string[]) {
+		const allOn = ids.length > 0 && ids.every((id) => this.isSelected(id));
+		this.selected = allOn ? [] : ids;
+	}
+
+	clearSelection() {
+		this.selected = [];
+	}
+
+	/**
+	 * Any filter change starts over at page one — page 3 of the old query is
+	 * meaningless. The selection goes too: it would otherwise keep pointing at
+	 * rows that are no longer on screen to untick.
+	 */
 	applyFilters(partial: Partial<RequestFilters>) {
 		this.filters = { ...this.filters, ...partial };
 		this.page = 1;
+		this.clearSelection();
 		void this.fetchList();
 	}
 
@@ -141,11 +186,13 @@ class RequestStore {
 	resetFilters() {
 		this.filters = emptyFilters();
 		this.page = 1;
+		this.clearSelection();
 		void this.fetchList();
 	}
 
 	setPage(p: number) {
 		this.page = p;
+		this.clearSelection();
 		void this.fetchList();
 	}
 
@@ -195,6 +242,31 @@ class RequestStore {
 		// fetch before writing the file.
 		await exportRequestsToSpreadsheet(rows, from, to);
 		return rows.length;
+	}
+
+	/**
+	 * Moves every selected request to `to` in one call, and returns how many were
+	 * sent so the caller can report it.
+	 *
+	 * Unlike the single `transition` below, this does not touch `openDetail` —
+	 * there is no one sheet a bulk run belongs to, and calling it would pop one
+	 * open over the list.
+	 */
+	async bulkTransition(to: StatusKey, catatan = ''): Promise<number> {
+		const action = BATCH_BY_TARGET[to];
+		if (!action) throw new Error(`Tidak ada aksi massal untuk status "${to}".`);
+		const ids = [...this.selected];
+		if (ids.length === 0) return 0;
+
+		this.bulkRunning = true;
+		try {
+			await batchAction(action, ids, catatan);
+			this.clearSelection();
+			await Promise.all([this.fetchList(), this.fetchQueue()]);
+			return ids.length;
+		} finally {
+			this.bulkRunning = false;
+		}
 	}
 
 	async openDetail(id: string) {

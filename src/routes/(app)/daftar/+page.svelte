@@ -8,11 +8,13 @@
 	import { onMount } from 'svelte';
 
 	import PageHead from '$lib/components/layout/page-head.svelte';
+	import BulkActionBar from '$lib/components/requests/bulk-action-bar.svelte';
 	import ExportDialog from '$lib/components/requests/export-dialog.svelte';
 	import RequestCard from '$lib/components/requests/request-card.svelte';
 	import RequestFilters from '$lib/components/requests/request-filters.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
+	import { Checkbox } from '$lib/components/ui/checkbox';
 	import * as Pagination from '$lib/components/ui/pagination';
 	import { auth } from '$lib/state/auth.svelte';
 	import { requests } from '$lib/state/requests.svelte';
@@ -26,6 +28,14 @@
 	const list = $derived(requests.list);
 	const meta = $derived(requests.meta);
 	const pages = $derived(meta?.pages ?? 1);
+
+	// Same test the detail sheet uses to show its action buttons — a pemohon has
+	// nothing to bulk-apply, so they get the list exactly as it was.
+	const canBulk = $derived(auth.isAdmin);
+	const pageIds = $derived(list.map((r) => r.id));
+	const allOnPageSelected = $derived(
+		pageIds.length > 0 && pageIds.every((id) => requests.isSelected(id))
+	);
 </script>
 
 <PageHead
@@ -96,15 +106,37 @@
 		</div>
 	</Card.Root>
 {:else}
-	<p class="text-muted-foreground mb-3 flex items-center gap-2 text-xs">
-		Menampilkan {list.length} dari {meta?.total ?? list.length} pengajuan
-		{#if requests.loading}
-			<LoaderCircle class="size-3 animate-spin" />
+	{#if canBulk}
+		<BulkActionBar />
+	{/if}
+
+	<div class="mb-3 flex items-center gap-2.5">
+		{#if canBulk}
+			<Checkbox
+				checked={allOnPageSelected}
+				indeterminate={requests.selected.length > 0 && !allOnPageSelected}
+				onCheckedChange={() => requests.toggleAll(pageIds)}
+				aria-label="Pilih semua di halaman ini"
+			/>
+			<span class="text-muted-foreground text-xs">Pilih semua</span>
+			<span class="text-muted-foreground/50 text-xs">·</span>
 		{/if}
-	</p>
+		<p class="text-muted-foreground flex items-center gap-2 text-xs">
+			Menampilkan {list.length} dari {meta?.total ?? list.length} pengajuan
+			{#if requests.loading}
+				<LoaderCircle class="size-3 animate-spin" />
+			{/if}
+		</p>
+	</div>
 
 	{#each list as req (req.id)}
-		<RequestCard {req} onOpen={(id) => void requests.openDetail(id)} />
+		<RequestCard
+			{req}
+			onOpen={(id) => void requests.openDetail(id)}
+			selectable={canBulk}
+			selected={requests.isSelected(req.id)}
+			onToggle={(id) => requests.toggleSelect(id)}
+		/>
 	{/each}
 
 	<!-- Always rendered, even at a single page: the controls disable themselves,
