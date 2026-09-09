@@ -154,7 +154,7 @@ export interface HistoryEntry {
 }
 
 /**
- * Dispatch for the five workflow actions — each is `POST /requests/{id}/{action}`
+ * Dispatch for the six workflow actions — each is `POST /requests/{id}/{action}`
  * with a `{catatan}` body, so one function covers them all. This replaces the
  * old `PUT /requests/{id}` status update, which overwrote every other column.
  *
@@ -164,7 +164,7 @@ export interface HistoryEntry {
  */
 async function postAction(
 	id: string,
-	action: 'submit' | 'approve' | 'reject' | 'process' | 'receive',
+	action: 'submit' | 'approve' | 'reject' | 'process' | 'receive' | 'cancel',
 	catatan: string
 ): Promise<{ status: StatusKey }> {
 	const { data } = await api.post<{ data: { status: StatusKey } }>(`/requests/${id}/${action}`, {
@@ -194,6 +194,7 @@ export const approveRequest = (id: string, catatan = '') => postAction(id, 'appr
 export const rejectRequest = (id: string, catatan = '') => postAction(id, 'reject', catatan);
 export const processRequest = (id: string, catatan = '') => postAction(id, 'process', catatan);
 export const receiveRequest = (id: string, catatan = '') => postAction(id, 'receive', catatan);
+export const cancelRequest = (id: string, catatan = '') => postAction(id, 'cancel', catatan);
 
 /**
  * Available for callers that want just the trail, but the detail sheet does not

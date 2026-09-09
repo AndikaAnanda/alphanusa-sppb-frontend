@@ -2,6 +2,7 @@ import { getErrorMessage } from '$lib/api/client';
 import {
 	approveRequest,
 	batchAction,
+	cancelRequest,
 	deleteRequest,
 	getRequest,
 	listRequests,
@@ -49,12 +50,14 @@ const ACTION_BY_TARGET: Partial<
 	disetujui: approveRequest,
 	ditolak: rejectRequest,
 	diproses: processRequest,
-	diterima: receiveRequest
+	diterima: receiveRequest,
+	dicancel: cancelRequest
 };
 
 /**
- * The batch endpoints cover four of the five actions — `submit` has no batch
- * route, which is why `diajukan` is absent here while it exists above.
+ * The batch endpoints cover four of the six actions — neither `submit` nor
+ * `cancel` has a batch route, which is why `diajukan` and `dicancel` are
+ * absent here while they exist above.
  */
 const BATCH_BY_TARGET: Partial<Record<StatusKey, BatchAction>> = {
 	disetujui: 'approve',

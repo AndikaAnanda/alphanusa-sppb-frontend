@@ -131,6 +131,8 @@
 	--status-diterima-surface: oklch(0.951 0.037 165);
 	--status-ditolak: oklch(0.505 0.169 27);
 	--status-ditolak-surface: oklch(0.957 0.021 25);
+	--status-dicancel: oklch(0.52 0.14 350);
+	--status-dicancel-surface: oklch(0.955 0.02 350);
 
 	--chart-1: var(--capex);
 	--chart-2: var(--opex);
@@ -192,6 +194,8 @@
 	--status-diterima-surface: oklch(0.3 0.06 165);
 	--status-ditolak: oklch(0.72 0.15 25);
 	--status-ditolak-surface: oklch(0.32 0.07 25);
+	--status-dicancel: oklch(0.74 0.13 350);
+	--status-dicancel-surface: oklch(0.32 0.06 350);
 
 	--sidebar: oklch(0.246 0.019 261);
 	--sidebar-foreground: oklch(0.958 0.006 250);
@@ -256,6 +260,8 @@
 	--color-status-diterima-surface: var(--status-diterima-surface);
 	--color-status-ditolak: var(--status-ditolak);
 	--color-status-ditolak-surface: var(--status-ditolak-surface);
+	--color-status-dicancel: var(--status-dicancel);
+	--color-status-dicancel-surface: var(--status-dicancel-surface);
 
 	--color-chart-1: var(--chart-1);
 	--color-chart-2: var(--chart-2);

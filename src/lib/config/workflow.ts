@@ -1,4 +1,5 @@
 import type { Icon as IconType } from '@lucide/svelte';
+import Ban from '@lucide/svelte/icons/ban';
 import Building2 from '@lucide/svelte/icons/building-2';
 import Check from '@lucide/svelte/icons/check';
 import ClipboardList from '@lucide/svelte/icons/clipboard-list';
@@ -54,6 +55,12 @@ export const STATUS: Record<StatusKey, StatusMeta> = {
 		icon: X,
 		chip: 'bg-status-ditolak-surface text-status-ditolak',
 		dot: 'bg-status-ditolak'
+	},
+	dicancel: {
+		label: 'Dibatalkan',
+		icon: Ban,
+		chip: 'bg-status-dicancel-surface text-status-dicancel',
+		dot: 'bg-status-dicancel'
 	}
 };
 
@@ -139,6 +146,15 @@ export const FLOW: Partial<Record<StatusKey, Transition[]>> = {
 			variant: 'default',
 			icon: PackageCheck,
 			class: 'bg-status-diterima text-white hover:bg-status-diterima/90'
+		},
+		// Same destructive-outline treatment as "Tolak", the other action that
+		// ends a request against the requester's wish.
+		{
+			to: 'dicancel',
+			label: 'Batalkan',
+			variant: 'outline',
+			icon: Ban,
+			class: 'border-destructive/30 text-destructive hover:bg-destructive/10'
 		}
 	]
 };

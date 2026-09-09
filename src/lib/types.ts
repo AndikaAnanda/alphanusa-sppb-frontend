@@ -2,7 +2,8 @@ import type { Icon as IconType } from '@lucide/svelte';
 
 export type LucideIcon = typeof IconType;
 
-export type StatusKey = 'draft' | 'diajukan' | 'disetujui' | 'diproses' | 'diterima' | 'ditolak';
+export type StatusKey =
+	'draft' | 'diajukan' | 'disetujui' | 'diproses' | 'diterima' | 'ditolak' | 'dicancel';
 export type AnggaranKey = 'capex' | 'opex';
 export type PeruntukanKey = 'internal' | 'penjualan';
 export type PrioritasKey = 'normal' | 'segera' | 'mendesak';
