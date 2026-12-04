@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AttachmentRow from '$lib/components/requests/attachment-row.svelte';
 	import { STATUS } from '$lib/config/workflow';
 	import { fmtDateTime } from '$lib/format';
 	import type { RiwayatEntry } from '$lib/types';
@@ -25,9 +26,24 @@
 			<div class="text-muted-foreground tabular font-mono text-[10.5px]">
 				{fmtDateTime(entry.waktu)} · {entry.oleh}
 			</div>
-			<div class="mt-0.5 text-[13px] font-semibold">{meta.label}</div>
-			{#if entry.catatan}
-				<div class="text-muted-foreground mt-0.5 text-xs">“{entry.catatan}”</div>
+			{#if entry.progres}
+				<div class="mt-0.5 text-[13px] font-semibold">Progres pembayaran</div>
+				<div class="text-muted-foreground mt-0.5 text-xs">Barang: {entry.progres.barang}</div>
+				{#if entry.progres.catatan}
+					<div class="text-muted-foreground mt-0.5 text-xs">“{entry.progres.catatan}”</div>
+				{/if}
+			{:else}
+				<div class="mt-0.5 text-[13px] font-semibold">{meta.label}</div>
+				{#if entry.catatan}
+					<div class="text-muted-foreground mt-0.5 text-xs">“{entry.catatan}”</div>
+				{/if}
+			{/if}
+			{#if entry.lampiran.length > 0}
+				<div class="mt-2 flex flex-col gap-1.5">
+					{#each entry.lampiran as l (l.id)}
+						<AttachmentRow lampiran={l} />
+					{/each}
+				</div>
 			{/if}
 		</li>
 	{/each}

@@ -91,6 +91,10 @@ export interface RiwayatEntry {
 	oleh: string;
 	catatan: string;
 	waktu: string;
+	/** Set on a payment-progress save: the admin ticking items paid while `diproses`. */
+	progres?: { barang: string; catatan: string };
+	/** Files sent with this entry. Only progress saves carry any. */
+	lampiran: LampiranMeta[];
 }
 
 export interface PurchaseRequest {

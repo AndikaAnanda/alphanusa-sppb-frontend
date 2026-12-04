@@ -1,10 +1,14 @@
+import axios from 'axios';
+
 import { api } from './client';
 import type {
 	AnggaranKey,
+	LampiranMeta,
 	PeruntukanKey,
 	PrioritasKey,
 	PurchaseRequest,
 	RequestListMeta,
+	RiwayatEntry,
 	StatusKey
 } from '$lib/types';
 
@@ -70,6 +74,7 @@ interface ApiAttachmentRow {
 	original_name: string;
 	file_size: number;
 	mime_type: string;
+	created_at?: string;
 }
 
 interface ApiHistoryRow {
@@ -82,11 +87,81 @@ interface ApiHistoryRow {
 
 const pemohonNameOf = (r: ApiRequestRow): string => r.Pemohon?.name ?? r.pemohon ?? '';
 
+const PAY_PREFIX = 'Pembayaran item: ';
+const PAY_NOTE_SEPARATOR = '. Catatan: ';
+
+/**
+ * A payment-progress save, picked apart from the text the server writes for
+ * it: "Pembayaran item: A dan B", with ". Catatan: …" appended when a note was
+ * sent (format verified 2026-12-02). The server sends no structured field for
+ * these yet; once it does, read that instead of the text. Anything not in
+ * this shape is an ordinary entry.
+ */
+function progressOf(h: ApiHistoryRow): RiwayatEntry['progres'] {
+	if (h.status !== 'diproses' || !h.catatan.startsWith(PAY_PREFIX)) return undefined;
+	const rest = h.catatan.slice(PAY_PREFIX.length);
+	const at = rest.indexOf(PAY_NOTE_SEPARATOR);
+	return at < 0
+		? { barang: rest, catatan: '' }
+		: { barang: rest.slice(0, at), catatan: rest.slice(at + PAY_NOTE_SEPARATOR.length) };
+}
+
+/**
+ * How long before its history entry a file from the same `/pay` call can be
+ * stamped. The server stores the files first and writes the entry straight
+ * after, within the one request: 5–16 ms apart on the 2026-12-02 build.
+ */
+const SAME_SAVE_MS = 5_000;
+
+/**
+ * The progress save an attachment was sent with, if any. The server keeps no
+ * link between the two yet (no `history_id`), so this goes by time: a file
+ * belongs to a save when the very next entry written after it, of any kind, is
+ * that save's progress entry, within SAME_SAVE_MS. Every other upload meets an
+ * entry of its own first (the pemohon's file the draft's "diajukan", the
+ * receipt "diterima"), so it stays a request attachment however quickly a
+ * progress save follows. Read `history_id` instead once the server sends it.
+ */
+function savedWith(file: ApiAttachmentRow, riwayat: RiwayatEntry[]): RiwayatEntry | undefined {
+	const at = Date.parse(file.created_at ?? '');
+	if (Number.isNaN(at)) return undefined;
+	let next: RiwayatEntry | undefined;
+	let nextGap = Infinity;
+	for (const entry of riwayat) {
+		const gap = Date.parse(entry.waktu) - at;
+		// Strict `<`: on a tie the earlier row wins, which never claims the file.
+		if (gap >= 0 && gap < nextGap) {
+			next = entry;
+			nextGap = gap;
+		}
+	}
+	return next?.progres && nextGap <= SAME_SAVE_MS ? next : undefined;
+}
+
 /** Maps a wire row onto the domain shape the components already render. */
 function toPurchaseRequest(row: ApiRequestRow): PurchaseRequest {
 	const items = row.Items ?? row.items ?? [];
 	const attachments = row.Attachments ?? row.attachments ?? [];
 	const histories = row.Histories ?? row.histories ?? [];
+	const riwayat: RiwayatEntry[] = histories.map((h) => ({
+		status: h.status,
+		oleh: h.oleh,
+		catatan: h.catatan,
+		waktu: h.created_at,
+		progres: progressOf(h),
+		lampiran: []
+	}));
+	// A progress save's files show on its history entry, not in the general list.
+	const lampiran: LampiranMeta[] = [];
+	for (const a of attachments) {
+		const meta = {
+			id: String(a.id),
+			nama: a.original_name,
+			ukuran: a.file_size,
+			tipe: a.mime_type
+		};
+		(savedWith(a, riwayat)?.lampiran ?? lampiran).push(meta);
+	}
 	return {
 		id: String(row.id),
 		kode: row.kode,
@@ -114,18 +189,8 @@ function toPurchaseRequest(row: ApiRequestRow): PurchaseRequest {
 			hargaSatuan: i.harga_satuan,
 			dibayar: i.dibayar ?? false
 		})),
-		lampiran: attachments.map((a) => ({
-			id: String(a.id),
-			nama: a.original_name,
-			ukuran: a.file_size,
-			tipe: a.mime_type
-		})),
-		riwayat: histories.map((h) => ({
-			status: h.status,
-			oleh: h.oleh,
-			catatan: h.catatan,
-			waktu: h.created_at
-		}))
+		lampiran,
+		riwayat
 	};
 }
 
@@ -278,18 +343,78 @@ export async function deleteRequestItem(requestId: string, itemId: string): Prom
 }
 
 /**
- * Marks items paid/unpaid in one call — `{items: [{id, pay}]}`, both
- * directions at once. `id` goes through String() deliberately: the server
- * declares it a string, and its sibling batch route silently acted on the
- * wrong request when handed numbers (see `batchAction`).
+ * Set once the server has taken `/pay` as a form, so every later save in this
+ * session goes straight to the format that works instead of failing first.
+ */
+let payAsForm = false;
+
+/** The exact refusal the form-reading build gives a JSON body — nothing else. */
+function isJsonBodyRefused(err: unknown): boolean {
+	if (!axios.isAxiosError(err) || err.response?.status !== 400) return false;
+	const data = err.response.data as { message?: string } | undefined;
+	return data?.message === 'Invalid items data';
+}
+
+export interface PayExtras {
+	/** Typed by the admin. Must reach the server, so it forces the form body. */
+	notes?: string;
+	/** Picked by the admin. Same: only a form can carry them. */
+	files?: File[];
+	/**
+	 * Written by the app, not the admin — e.g. which items were un-ticked, which
+	 * the server's own history text can't tell apart. Rides along whenever a
+	 * form is sent, but is dropped rather than forcing one: an old build stores
+	 * no notes anyway.
+	 */
+	annotation?: string;
+}
+
+/**
+ * One save while a request is being processed: items marked paid/unpaid, both
+ * directions at once, plus an optional note and files. Each call becomes one
+ * entry in the request's history (verified 2026-12-02 with 1–3 items).
+ *
+ * `id` goes through String() deliberately: the server declares it a string,
+ * and its sibling batch route silently acted on the wrong request when handed
+ * numbers (see `batchAction`). The server still requires at least one item —
+ * a note or file alone gets `400 "Invalid items data"`.
+ *
+ * The body format depends on the backend build. Builds up to 2026-09-08 take
+ * JSON `{items: [{id, pay}]}` and nothing else. The 2026-12-02 build reads a
+ * multipart form — `items` as JSON text, `notes`, repeated `files` — and
+ * answers the JSON body with `400 "Invalid items data"`. Both builds can be
+ * live at once while production catches up.
+ *
+ * So a plain save tries JSON first: its refusal by the new build is verified
+ * harmless (nothing written, no other request's items touched), while no old
+ * build was ever tried with a form. A note or files can only travel in a form,
+ * so those go straight to it and need the 2026-12-02 build on the server.
  */
 export async function setItemsPaid(
 	requestId: string,
-	changes: { id: string; pay: boolean }[]
+	changes: { id: string; pay: boolean }[],
+	extras: PayExtras = {}
 ): Promise<void> {
-	await api.post(`/requests/${requestId}/pay`, {
-		items: changes.map((c) => ({ id: String(c.id), pay: c.pay }))
-	});
+	const items = changes.map((c) => ({ id: String(c.id), pay: c.pay }));
+	const notes = extras.notes?.trim() ?? '';
+	const files = extras.files ?? [];
+
+	if (!payAsForm && !notes && files.length === 0) {
+		try {
+			await api.post(`/requests/${requestId}/pay`, { items });
+			return;
+		} catch (err) {
+			if (!isJsonBodyRefused(err)) throw err;
+		}
+	}
+
+	const form = new FormData();
+	form.append('items', JSON.stringify(items));
+	const allNotes = [extras.annotation?.trim(), notes].filter(Boolean).join(' ');
+	if (allNotes) form.append('notes', allNotes);
+	for (const file of files) form.append('files', file, file.name);
+	await api.post(`/requests/${requestId}/pay`, form);
+	payAsForm = true;
 }
 
 export interface UploadedAttachment {

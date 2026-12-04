@@ -77,6 +77,21 @@
 	const paidDirty = $derived(Object.keys(pendingPaid).length > 0);
 	let itemBusy = $state(false);
 
+	/**
+	 * The note and files that go with the next progress save. They are their own
+	 * state, apart from the footer's `note`, which belongs to status changes.
+	 */
+	let progressNote = $state('');
+	let progressFiles = $state<File[]>([]);
+	let progressInput: HTMLInputElement | null = $state(null);
+	/**
+	 * The server takes a note or files only alongside at least one item change,
+	 * so they can be typed ahead but not saved on their own.
+	 */
+	const progressWaitsOnTick = $derived(
+		!paidDirty && (Boolean(progressNote.trim()) || progressFiles.length > 0)
+	);
+
 	/** The row being edited inline, or 'new' for the add-item row. */
 	let editItemId = $state<string | null>(null);
 	let fNama = $state('');
@@ -96,13 +111,35 @@
 		}
 	}
 
-	async function savePaid() {
+	/**
+	 * The history entry the server writes for a save names every item touched
+	 * as "Pembayaran item: …", whether it was ticked or un-ticked. Until it
+	 * records the direction itself, the un-ticked ones are named in the note.
+	 */
+	function untickedNote(changes: { id: string; pay: boolean }[]): string | undefined {
+		const names = changes
+			.filter((c) => !c.pay)
+			.map((c) => req?.items.find((i) => i.id === c.id)?.nama)
+			.filter((n): n is string => Boolean(n));
+		return names.length > 0 ? `Batal dibayar: ${names.join(', ')}.` : undefined;
+	}
+
+	async function saveProgress() {
 		if (!req || itemBusy || !paidDirty) return;
 		const id = req.id;
 		const changes = Object.entries(pendingPaid).map(([itemId, pay]) => ({ id: itemId, pay }));
 		itemBusy = true;
 		try {
-			await setItemsPaid(id, changes);
+			await setItemsPaid(id, changes, {
+				notes: progressNote,
+				files: progressFiles,
+				annotation: untickedNote(changes)
+			});
+			// Accepted, so the note and files are on the server now. They go even
+			// if the check below finds a tick that didn't stick — sending them again
+			// with the retry would record the same note and upload the same files twice.
+			progressNote = '';
+			progressFiles = [];
 			await requests.openDetail(id);
 			// The pay route has answered 200 without persisting before (a swallowed
 			// DB error server-side), so success is judged by what came back, not by
@@ -119,10 +156,12 @@
 				pendingPaid = Object.fromEntries(failed.map((c) => [c.id, c.pay]));
 			} else {
 				pendingPaid = {};
-				toast.success('Tanda bayar disimpan.');
+				toast.success('Progres disimpan.', {
+					description: 'Tercatat di Riwayat Status.'
+				});
 			}
 		} catch (err) {
-			toast.error('Gagal menyimpan tanda bayar', { description: getErrorMessage(err) });
+			toast.error('Gagal menyimpan progres', { description: getErrorMessage(err) });
 		} finally {
 			itemBusy = false;
 		}
@@ -215,12 +254,12 @@
 	let receiptFiles = $state<File[]>([]);
 	let fileInput: HTMLInputElement | null = $state(null);
 
-	function pickFiles(event: Event) {
+	/** The files just picked, minus any over the size limit (reported in a toast). */
+	function takeFiles(event: Event): File[] {
 		const input = event.currentTarget as HTMLInputElement;
 		const picked = Array.from(input.files ?? []);
 		// Reset first so re-picking the same file still fires a change event.
 		input.value = '';
-		if (picked.length === 0) return;
 
 		const tooBig = picked.filter((f) => f.size > MAX_FILE);
 		if (tooBig.length > 0) {
@@ -230,8 +269,11 @@
 					.join(', ')}`
 			});
 		}
-		receiptFiles = [...receiptFiles, ...picked.filter((f) => f.size <= MAX_FILE)];
+		return picked.filter((f) => f.size <= MAX_FILE);
 	}
+
+	const pickReceiptFiles = (e: Event) => (receiptFiles = [...receiptFiles, ...takeFiles(e)]);
+	const pickProgressFiles = (e: Event) => (progressFiles = [...progressFiles, ...takeFiles(e)]);
 
 	async function apply(to: StatusKey) {
 		if (!req || acting) return;
@@ -324,6 +366,8 @@
 			note = '';
 			receiptFiles = [];
 			pendingPaid = {};
+			progressNote = '';
+			progressFiles = [];
 			editItemId = null;
 		}
 	}
@@ -443,8 +487,8 @@
 					{@render sectionLabel('Rincian Barang')}
 					{#if canEditItems}
 						<p class="text-muted-foreground mb-2 text-[11.5px]">
-							Centang barang yang sudah dibayar, lalu simpan. Harga dan rincian lain juga bisa
-							diubah di sini.
+							Centang barang yang sudah dibayar, tambahkan catatan atau bukti bila perlu, lalu
+							simpan progres. Harga dan rincian lain juga bisa diubah di sini.
 						</p>
 					{/if}
 					{#each req.items as item (item.id)}
@@ -519,23 +563,76 @@
 						{#if editItemId === 'new'}
 							{@render itemEditor(true)}
 						{/if}
-						<div class="mt-1 flex flex-wrap gap-2">
-							{#if editItemId !== 'new'}
-								<Button variant="outline" size="sm" disabled={itemBusy} onclick={startAddItem}>
-									<PlusCircle class="size-3.5" />
-									Tambah Barang
-								</Button>
+						{#if editItemId !== 'new'}
+							<Button
+								variant="outline"
+								size="sm"
+								class="mt-1"
+								disabled={itemBusy}
+								onclick={startAddItem}
+							>
+								<PlusCircle class="size-3.5" />
+								Tambah Barang
+							</Button>
+						{/if}
+
+						<!-- One save = one entry in Riwayat Status: the ticks changed since the
+						     last save, plus this note and these files. -->
+						<div class="bg-card mt-3 flex flex-col gap-2.5 rounded-[10px] border p-3">
+							<div>
+								<div class="text-[13px] font-semibold">Simpan Progres</div>
+								<p class="text-muted-foreground mt-0.5 text-[11.5px]">
+									Setiap simpanan tercatat di Riwayat Status, lengkap dengan catatan dan buktinya.
+								</p>
+							</div>
+							<Textarea
+								bind:value={progressNote}
+								placeholder="Catatan progres (opsional) — mis. DP ke vendor A, no. transfer…"
+								aria-label="Catatan progres"
+								class="min-h-11 resize-y"
+								disabled={itemBusy}
+							/>
+							<input
+								bind:this={progressInput}
+								type="file"
+								multiple
+								hidden
+								onchange={pickProgressFiles}
+							/>
+							<Button
+								variant="outline"
+								size="sm"
+								class="self-start"
+								disabled={itemBusy}
+								onclick={() => progressInput?.click()}
+							>
+								<Paperclip class="size-3.5" />
+								Lampirkan bukti
+							</Button>
+							{@render pendingFileList(
+								progressFiles,
+								(i) => (progressFiles = progressFiles.filter((_, n) => n !== i)),
+								itemBusy
+							)}
+							{#if progressWaitsOnTick}
+								<p class="text-muted-foreground text-[11.5px]">
+									Centang atau batalkan centang minimal satu barang untuk menyimpan catatan dan
+									lampiran.
+								</p>
 							{/if}
-							{#if paidDirty}
-								<Button size="sm" disabled={itemBusy} onclick={savePaid}>
-									{#if itemBusy}
-										<LoaderCircle class="size-3.5 animate-spin" />
-									{:else}
-										<Save class="size-3.5" />
-									{/if}
-									Simpan Tanda Bayar ({Object.keys(pendingPaid).length})
-								</Button>
-							{/if}
+							<Button
+								size="sm"
+								class="self-start"
+								disabled={itemBusy || !paidDirty}
+								onclick={saveProgress}
+							>
+								{#if itemBusy}
+									<LoaderCircle class="size-3.5 animate-spin" />
+								{:else}
+									<Save class="size-3.5" />
+								{/if}
+								Simpan Progres{paidDirty ? ` (${Object.keys(pendingPaid).length} barang)` : ''}
+							</Button>
 						</div>
 					{/if}
 
@@ -580,7 +677,7 @@
 					{/if}
 
 					{#if canAttachOnReceive}
-						<input bind:this={fileInput} type="file" multiple hidden onchange={pickFiles} />
+						<input bind:this={fileInput} type="file" multiple hidden onchange={pickReceiptFiles} />
 						<div class="flex flex-col gap-2">
 							<Button
 								variant="outline"
@@ -592,25 +689,11 @@
 								<Paperclip class="size-4" />
 								Lampirkan bukti terima
 							</Button>
-							{#each receiptFiles as file, i (`${file.name}:${i}`)}
-								<div class="bg-muted/40 flex items-center gap-2 rounded-lg border px-2.5 py-1.5">
-									<FileIcon class="size-3.5 shrink-0" />
-									<span class="min-w-0 flex-1 truncate text-[12.5px] font-medium">{file.name}</span>
-									<span class="text-muted-foreground tabular font-mono text-[11px]">
-										{fmtSize(file.size)}
-									</span>
-									<Button
-										variant="ghost"
-										size="icon"
-										class="hover:text-destructive size-7"
-										disabled={acting}
-										onclick={() => (receiptFiles = receiptFiles.filter((_, n) => n !== i))}
-									>
-										<X class="size-3.5" />
-										<span class="sr-only">Hapus {file.name}</span>
-									</Button>
-								</div>
-							{/each}
+							{@render pendingFileList(
+								receiptFiles,
+								(i) => (receiptFiles = receiptFiles.filter((_, n) => n !== i)),
+								acting
+							)}
 						</div>
 					{/if}
 					{#if actions.some((a) => a.to === 'diterima') && hasUnpaid}
@@ -704,6 +787,28 @@
 		</Dialog.Footer>
 	</Dialog.Content>
 </Dialog.Root>
+
+{#snippet pendingFileList(files: File[], onRemove: (index: number) => void, disabled: boolean)}
+	{#each files as file, i (`${file.name}:${i}`)}
+		<div class="bg-muted/40 flex items-center gap-2 rounded-lg border px-2.5 py-1.5">
+			<FileIcon class="size-3.5 shrink-0" />
+			<span class="min-w-0 flex-1 truncate text-[12.5px] font-medium">{file.name}</span>
+			<span class="text-muted-foreground tabular font-mono text-[11px]">
+				{fmtSize(file.size)}
+			</span>
+			<Button
+				variant="ghost"
+				size="icon"
+				class="hover:text-destructive size-7"
+				{disabled}
+				onclick={() => onRemove(i)}
+			>
+				<X class="size-3.5" />
+				<span class="sr-only">Hapus {file.name}</span>
+			</Button>
+		</div>
+	{/each}
+{/snippet}
 
 {#snippet sectionLabel(text: string)}
 	<h3
