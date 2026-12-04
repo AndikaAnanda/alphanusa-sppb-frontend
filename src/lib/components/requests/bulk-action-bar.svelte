@@ -21,12 +21,15 @@
 	 * is a half-failure waiting to happen. Mixing statuses narrows this to none.
 	 *
 	 * `submit` has no batch route, so BULK_TARGETS filters it out of the FLOW
-	 * transitions even when a selection is all drafts.
+	 * transitions even when a selection is all drafts. Corrections such as
+	 * rejecting an approved request opt out with `bulk: false`.
 	 */
 	const actions = $derived.by(() => {
 		if (picked.length === 0) return [];
 		const shared = picked
-			.map((r) => transitionsFor(r.status).filter((t) => BULK_TARGETS.includes(t.to)))
+			.map((r) =>
+				transitionsFor(r.status).filter((t) => t.bulk !== false && BULK_TARGETS.includes(t.to))
+			)
 			.reduce((acc, list) => acc.filter((t) => list.some((x) => x.to === t.to)));
 		return shared;
 	});

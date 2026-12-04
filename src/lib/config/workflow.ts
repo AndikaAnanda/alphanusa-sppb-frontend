@@ -124,21 +124,38 @@ export interface Transition {
 	icon: typeof IconType;
 	/** Extra classes for the states shadcn's variants don't cover. */
 	class?: string;
+	/** False keeps it out of the bulk action bar. Absent means offered there too. */
+	bulk?: boolean;
+	/** Ask for confirmation and a non-empty note before running it. */
+	correction?: boolean;
 }
+
+const REJECT: Transition = {
+	to: 'ditolak',
+	label: 'Tolak',
+	variant: 'outline',
+	icon: X,
+	class: 'border-destructive/30 text-destructive hover:bg-destructive/10'
+};
+
+/**
+ * Rejecting after approval undoes a decision already made — the fix for a
+ * mis-click on "Setujui" or "Tandai Diterima", so it is offered all the way to
+ * `diterima`. It goes one request at a time with a stated reason, so it stays
+ * out of the bulk bar and demands a note. `dicancel` stays final.
+ *
+ * The server accepts `reject` from any status (verified 2026-11-23) and does
+ * not require a note, so both limits live here until the backend adds them.
+ */
+const REJECT_AFTER_APPROVAL: Transition = { ...REJECT, bulk: false, correction: true };
 
 /** Transitions logistik may perform, keyed by the request's current status. */
 export const FLOW: Partial<Record<StatusKey, Transition[]>> = {
-	diajukan: [
-		{ to: 'disetujui', label: 'Setujui', variant: 'default', icon: Check },
-		{
-			to: 'ditolak',
-			label: 'Tolak',
-			variant: 'outline',
-			icon: X,
-			class: 'border-destructive/30 text-destructive hover:bg-destructive/10'
-		}
+	diajukan: [{ to: 'disetujui', label: 'Setujui', variant: 'default', icon: Check }, REJECT],
+	disetujui: [
+		{ to: 'diproses', label: 'Mulai Proses', variant: 'default', icon: Truck },
+		REJECT_AFTER_APPROVAL
 	],
-	disetujui: [{ to: 'diproses', label: 'Mulai Proses', variant: 'default', icon: Truck }],
 	diproses: [
 		{
 			to: 'diterima',
@@ -155,8 +172,10 @@ export const FLOW: Partial<Record<StatusKey, Transition[]>> = {
 			variant: 'outline',
 			icon: Ban,
 			class: 'border-destructive/30 text-destructive hover:bg-destructive/10'
-		}
-	]
+		},
+		REJECT_AFTER_APPROVAL
+	],
+	diterima: [REJECT_AFTER_APPROVAL]
 };
 
 /** Statuses that still consume budget — everything not yet closed out. */

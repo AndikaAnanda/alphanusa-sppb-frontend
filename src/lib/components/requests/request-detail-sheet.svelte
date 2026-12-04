@@ -34,7 +34,8 @@
 	import { ScrollArea } from '$lib/components/ui/scroll-area';
 	import * as Sheet from '$lib/components/ui/sheet';
 	import { Textarea } from '$lib/components/ui/textarea';
-	import { ANGGARAN, PERUNTUKAN } from '$lib/config/workflow';
+	import * as Dialog from '$lib/components/ui/dialog';
+	import { ANGGARAN, PERUNTUKAN, STATUS, type Transition } from '$lib/config/workflow';
 	import { subtotalOf, totalOf, transitionsFor } from '$lib/domain';
 	import { fmtDate, fmtSize, rupiah } from '$lib/format';
 	import { auth } from '$lib/state/auth.svelte';
@@ -260,6 +261,37 @@
 		} finally {
 			acting = false;
 		}
+	}
+
+	/** A correction waiting on the confirmation dialog — see `Transition.correction`. */
+	let confirming = $state<Transition | null>(null);
+	/** Set when a correction was tried without a reason; flags the note field. */
+	let noteMissing = $state(false);
+	let confirmNote = $state('');
+
+	function runAction(action: Transition) {
+		if (!action.correction) {
+			void apply(action.to);
+			return;
+		}
+		if (!note.trim()) {
+			noteMissing = true;
+			toast.error('Alasan wajib diisi', {
+				description: 'Tulis alasan penolakan di kolom catatan sebelum menolak.'
+			});
+			return;
+		}
+		noteMissing = false;
+		// Snapshot: apply() clears `note` on success while the dialog is still
+		// animating out, which would otherwise flash an empty quote.
+		confirmNote = note.trim();
+		confirming = action;
+	}
+
+	async function confirmCorrection() {
+		if (!confirming) return;
+		await apply(confirming.to);
+		confirming = null;
 	}
 
 	async function discard() {
@@ -538,8 +570,11 @@
 					{#if actions.length > 0}
 						<Textarea
 							bind:value={note}
-							placeholder="Catatan (opsional) — mis. alasan penolakan / nomor PO…"
+							placeholder={actions.some((a) => a.correction)
+								? 'Catatan — wajib diisi bila menolak; opsional untuk aksi lain…'
+								: 'Catatan (opsional) — mis. alasan penolakan / nomor PO…'}
 							aria-label="Catatan"
+							aria-invalid={noteMissing && !note.trim()}
 							class="min-h-11 resize-y"
 						/>
 					{/if}
@@ -590,7 +625,7 @@
 								variant={action.variant}
 								class={cn(action.class)}
 								disabled={acting || (action.to === 'diterima' && hasUnpaid)}
-								onclick={() => apply(action.to)}
+								onclick={() => runAction(action)}
 							>
 								<Icon class="size-4" />
 								{action.label}
@@ -631,6 +666,44 @@
 		{/if}
 	</Sheet.Content>
 </Sheet.Root>
+
+<Dialog.Root open={Boolean(confirming)} onOpenChange={(o) => !o && !acting && (confirming = null)}>
+	<Dialog.Content>
+		<Dialog.Header>
+			<Dialog.Title>Tolak pengajuan ini?</Dialog.Title>
+			<Dialog.Description>
+				<span class="text-foreground font-semibold">{req?.kode}</span> sedang berstatus
+				<span class="text-foreground font-semibold">{req ? STATUS[req.status].label : ''}</span>.
+				Setelah ditolak, pemohon bisa memperbaiki lalu mengajukannya ulang.
+			</Dialog.Description>
+		</Dialog.Header>
+		<!-- Resubmitting goes through the edit form, which replaces every item, so
+		     the paid marks recorded during processing do not survive it. -->
+		{#if req?.items.some((i) => i.dibayar)}
+			<p class="text-muted-foreground text-[12.5px]">
+				Ada barang yang sudah ditandai dibayar. Tanda itu akan hilang bila pemohon mengajukan ulang;
+				riwayat pembayarannya tetap tercatat.
+			</p>
+		{/if}
+		<p class="bg-muted/40 rounded-lg border px-3 py-2 text-[13px]">“{confirmNote}”</p>
+		<Dialog.Footer>
+			<Button variant="outline" onclick={() => (confirming = null)} disabled={acting}>Batal</Button>
+			<Button
+				class="bg-destructive hover:bg-destructive/90 text-white"
+				onclick={confirmCorrection}
+				disabled={acting}
+			>
+				{#if acting}
+					<LoaderCircle class="size-4 animate-spin" />
+					Menolak…
+				{:else}
+					<X class="size-4" />
+					Tolak
+				{/if}
+			</Button>
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>
 
 {#snippet sectionLabel(text: string)}
 	<h3
