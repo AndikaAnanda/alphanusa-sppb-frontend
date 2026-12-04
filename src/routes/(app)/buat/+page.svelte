@@ -2,16 +2,15 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Briefcase from '@lucide/svelte/icons/briefcase';
-	import FileIcon from '@lucide/svelte/icons/file';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import Save from '@lucide/svelte/icons/save';
 	import Send from '@lucide/svelte/icons/send';
 	import AlertTriangle from '@lucide/svelte/icons/triangle-alert';
-	import X from '@lucide/svelte/icons/x';
 	import { toast } from 'svelte-sonner';
 
 	import AttachmentPicker from '$lib/components/form/attachment-picker.svelte';
+	import AttachmentRow from '$lib/components/requests/attachment-row.svelte';
 	import ItemsTable from '$lib/components/form/items-table.svelte';
 	import OptionCards from '$lib/components/form/option-cards.svelte';
 	import PageHead from '$lib/components/layout/page-head.svelte';
@@ -33,7 +32,7 @@
 	} from '$lib/api/requests';
 	import { ANGGARAN, PERUNTUKAN, PRIORITAS } from '$lib/config/workflow';
 	import { blankItem } from '$lib/domain';
-	import { fmtDate, fmtSize } from '$lib/format';
+	import { fmtDate } from '$lib/format';
 	import { fieldErrors, pengajuanSchema } from '$lib/schema';
 	import { auth } from '$lib/state/auth.svelte';
 	import { dataUrlToBlob } from '$lib/storage';
@@ -478,32 +477,12 @@
 			{#if existing.length > 0}
 				<div class="mb-3 flex flex-col gap-2">
 					{#each existing as l (l.id)}
-						<div class="bg-card flex items-center gap-3 rounded-[10px] border px-3 py-2.5">
-							<span class="bg-muted grid size-8 shrink-0 place-items-center rounded-lg">
-								<FileIcon class="size-4" />
-							</span>
-							<div class="min-w-0 flex-1">
-								<div class="truncate text-[13px] font-semibold">{l.nama}</div>
-								<div class="text-muted-foreground tabular font-mono text-[11px]">
-									{fmtSize(l.ukuran)} · tersimpan
-								</div>
-							</div>
-							<Button
-								variant="ghost"
-								size="icon"
-								class="hover:text-destructive size-8"
-								disabled={removingId !== null}
-								onclick={() => removeExisting(l)}
-								title="Hapus lampiran"
-							>
-								{#if removingId === l.id}
-									<LoaderCircle class="size-4 animate-spin" />
-								{:else}
-									<X class="size-4" />
-								{/if}
-								<span class="sr-only">Hapus {l.nama}</span>
-							</Button>
-						</div>
+						<AttachmentRow
+							lampiran={l}
+							hint="tersimpan"
+							removing={removingId === l.id}
+							onRemove={() => removeExisting(l)}
+						/>
 					{/each}
 				</div>
 			{/if}

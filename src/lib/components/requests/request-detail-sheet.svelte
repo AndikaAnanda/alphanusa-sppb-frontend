@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import Briefcase from '@lucide/svelte/icons/briefcase';
-	import FileIcon from '@lucide/svelte/icons/file';
+	import Eye from '@lucide/svelte/icons/eye';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import Paperclip from '@lucide/svelte/icons/paperclip';
 	import Pencil from '@lucide/svelte/icons/pencil';
@@ -26,6 +26,7 @@
 	import AnggaranChip from '$lib/components/chips/anggaran-chip.svelte';
 	import PrioritasChip from '$lib/components/chips/prioritas-chip.svelte';
 	import StatusChip from '$lib/components/chips/status-chip.svelte';
+	import AttachmentPreview from '$lib/components/requests/attachment-preview.svelte';
 	import AttachmentRow from '$lib/components/requests/attachment-row.svelte';
 	import StatusTimeline from '$lib/components/requests/status-timeline.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -38,6 +39,7 @@
 	import { ANGGARAN, PERUNTUKAN, STATUS, type Transition } from '$lib/config/workflow';
 	import { subtotalOf, totalOf, transitionsFor } from '$lib/domain';
 	import { fmtDate, fmtSize, rupiah } from '$lib/format';
+	import { kindIcon, previewKind } from '$lib/preview';
 	import { auth } from '$lib/state/auth.svelte';
 	import { requests } from '$lib/state/requests.svelte';
 	import { MAX_FILE } from '$lib/storage';
@@ -253,6 +255,14 @@
 	/** Picked but not sent yet; they go up as part of marking the request received. */
 	let receiptFiles = $state<File[]>([]);
 	let fileInput: HTMLInputElement | null = $state(null);
+
+	/** A picked file not uploaded yet, opened in the preview straight from memory. */
+	let previewFile = $state.raw<File | null>(null);
+	let previewOpen = $state(false);
+	function openPreview(file: File) {
+		previewFile = file;
+		previewOpen = true;
+	}
 
 	/** The files just picked, minus any over the size limit (reported in a toast). */
 	function takeFiles(event: Event): File[] {
@@ -788,14 +798,52 @@
 	</Dialog.Content>
 </Dialog.Root>
 
+{#if previewFile}
+	{@const file = previewFile}
+	<AttachmentPreview
+		bind:open={previewOpen}
+		nama={file.name}
+		ukuran={file.size}
+		tipe={file.type}
+		load={() => Promise.resolve(file)}
+	/>
+{/if}
+
 {#snippet pendingFileList(files: File[], onRemove: (index: number) => void, disabled: boolean)}
 	{#each files as file, i (`${file.name}:${i}`)}
+		{@const previewable = previewKind(file.type, file.name) !== null}
+		{@const Icon = kindIcon(previewKind(file.type, file.name))}
 		<div class="bg-muted/40 flex items-center gap-2 rounded-lg border px-2.5 py-1.5">
-			<FileIcon class="size-3.5 shrink-0" />
-			<span class="min-w-0 flex-1 truncate text-[12.5px] font-medium">{file.name}</span>
+			<Icon class="size-3.5 shrink-0" />
+			{#if previewable}
+				<!-- Mouse shortcut; the eye button below is the keyboard's way in. -->
+				<button
+					type="button"
+					tabindex="-1"
+					class="focus-visible:ring-ring/50 min-w-0 flex-1 cursor-pointer truncate rounded-sm text-left text-[12.5px] font-medium underline-offset-2 outline-none hover:underline focus-visible:ring-[3px]"
+					onclick={() => openPreview(file)}
+					title="Pratinjau {file.name}"
+				>
+					{file.name}
+				</button>
+			{:else}
+				<span class="min-w-0 flex-1 truncate text-[12.5px] font-medium">{file.name}</span>
+			{/if}
 			<span class="text-muted-foreground tabular font-mono text-[11px]">
 				{fmtSize(file.size)}
 			</span>
+			{#if previewable}
+				<Button
+					variant="ghost"
+					size="icon"
+					class="size-7"
+					onclick={() => openPreview(file)}
+					title="Pratinjau"
+				>
+					<Eye class="size-3.5" />
+					<span class="sr-only">Pratinjau {file.name}</span>
+				</Button>
+			{/if}
 			<Button
 				variant="ghost"
 				size="icon"
